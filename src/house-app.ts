@@ -43,9 +43,8 @@ main.innerHTML=`
     </header>
     <section class="entry" id="intro" aria-labelledby="intro-title">
       <div class="entry-inner">
-        <p class="entry-kicker">A FAMILY HOUSEHOLD GAME</p>
         <h1 id="intro-title">Before<br>Dinner<span>.</span></h1>
-        <p class="entry-lead">Play as Eli, the family’s son. Your parents and grandparents need a hand before dinner.</p>
+        <p class="entry-lead">You’re Eli. Help your family get the house ready for dinner.</p>
         <button class="action-primary" type="button" data-start>Enter the house ${icon('arrow',19)}</button>
         <p class="intro-inputs"><span class="keys">W A S D</span> or tap the floor to move <b>·</b> Drag to look</p>
       </div>
@@ -87,6 +86,7 @@ let wallet:typeof import('./wallet-v2.ts')|undefined;
 let walletLoading:Promise<typeof import('./wallet-v2.ts')>|undefined;
 let sheet:'postcard'|'gifts'|'wallet'|'ending'|undefined;
 let talking:Lesson|undefined;
+let finishing=false;
 const points=new Map<string,HTMLButtonElement>();
 
 function safe(value:string) {
@@ -148,6 +148,7 @@ function drawPoints(list:Parameters<ConstructorParameters<typeof HouseExperience
       button.className='point';
       button.append(document.createElement('i'),document.createElement('span'));
       if(target.key.startsWith('room-')||target.key==='lofi-postcard') button.classList.add('room-point');
+      if(/^(basket-|soil$|faucet$|compost$|can$|rack$|saucer$|care-label$)/.test(target.key)) button.classList.add('action-point');
       if(target.key.startsWith('scrub-')) button.classList.add('scrub-point');
       pins.append(button);
       points.set(target.key,button);
@@ -186,10 +187,13 @@ function stage() {
     Object.values(state.plates).filter(({stage})=>stage==='clean').length+
     Object.values(state.plants).filter(({done})=>done).length;
   const total=puzzle.lesson===4?puzzle.plants.length:puzzle.lesson===2?puzzle.plates.length:puzzle.items.length;
-  const instructions=puzzle.lesson===1?'Pick up a garment. Check the care label, then choose a basket.'
-    : puzzle.lesson===2?'Use the compost pail, scrub the spots with a swipe or a tap, then use the faucet and rack.'
-    : puzzle.lesson===3?'Take an item from the cloth and place it at a guest’s setting.'
-    : 'Pick a plant and feel the soil. Use the can only if the soil is dry.';
+  const selectedPlate=puzzle.lesson===2?(state.plates[view.selected]?.stage==='clean'?undefined:state.plates[view.selected])
+    ?? Object.values(state.plates).find(({stage})=>stage!=='clean'):undefined;
+  const task=cleared===total?'Chore finished':puzzle.lesson===1?view.selected?'Choose a basket':'Pick up a garment'
+    : puzzle.lesson===2?{scrape:'Scrape into the compost pail',scrub:'Swipe or tap the spots',rinse:'Rinse at the faucet',rack:'Use the drying rack',clean:'Dishes are clean'}[selectedPlate?.stage??'clean']
+    : puzzle.lesson===3?view.selected?'Choose a place setting':'Pick up a piece of tableware'
+    : !view.selected?'Choose a plant':!state.plants[view.selected]?.checked?'Feel the soil':'Use the can or tend the saucer';
+  const progress=cleared/total*100;
   work.hidden=false;
   work.innerHTML=`
     <div class="work-heading">
@@ -197,8 +201,11 @@ function stage() {
       <button type="button" class="leave-button" data-leave>Save & leave ${icon('close',15)}</button>
     </div>
     <div class="work-bottom">
-      <div class="work-instruction"><p>${safe(notes[info.id-1][active.ticket.tier])}</p><small>${instructions}</small></div>
-      <div class="work-status ${bad?'mistake':''}"><span>${cleared} / ${total}</span><span>${safe(hint||'Choose an object in the scene.')}</span></div>
+      <div class="work-status ${bad?'mistake':''}">
+        <div class="work-readout"><strong>${safe(task)}</strong><span>${cleared} / ${total}</span></div>
+        <div class="work-progress" aria-hidden="true"><i style="width:${progress}%"></i></div>
+        ${hint?'<p>'+safe(hint)+'</p>':''}
+      </div>
     </div>`;
   refresh();
 }
@@ -208,7 +215,7 @@ function talk(lesson:Lesson) {
   talking=lesson;
   journal.hidden=true;
   floorTip.hidden=true;
-  experience.meet(lesson);
+  experience.meet(lesson,notes[lesson-1][local.tier]);
   const saved=local.drafts.some(({ticket})=>ticket.lesson===lesson&&ticket.tier===local.tier);
   conversation.hidden=false;
   conversation.innerHTML=`<div><p class="tiny-label">${names[lesson-1]} · ${stations[lesson-1].room}</p>
@@ -270,11 +277,12 @@ function leave() {
 }
 
 function use(interaction:Interaction) {
-  if(!active) return;
+  if(!active||finishing) return;
   const puzzle=makePuzzle(active.ticket.lesson,active.ticket.tier,active.ticket.seed);
   const state=replay(puzzle,active.actions);
   if(!state) return;
   if(interaction.kind==='select') {
+    experience?.perform(interaction);
     view={selected:interaction.item};
     bad=false;
     if(puzzle.lesson===1||puzzle.lesson===3) {
@@ -290,7 +298,8 @@ function use(interaction:Interaction) {
     if(puzzle.lesson!==1) return;
     const item=puzzle.items.find(({id})=>id===interaction.item);
     if(item) {
-      hint=item.group==='delicates'?'Care label: hand wash gently. Put it with delicates.':'Care label: machine wash. Sort by color first.';
+      experience?.perform(interaction);
+      hint=item.group==='delicates'?'Care label: hand wash gently.':'Care label: machine wash.';
       bad=false;
       stage();
     }
@@ -305,15 +314,23 @@ function use(interaction:Interaction) {
     stage();
     return;
   }
+  experience?.perform(interaction);
   active.actions.push(action);
   if(result.state.complete) {
     const gift:Gift=active;
     local.gifts.push(gift);
     local.drafts=local.drafts.filter(({ticket})=>ticket.id!==gift.ticket.id);
     save();
-    leave();
+    finishing=true;
+    view={...shallow};
+    stage();
     cue(local.sound,'finish');
-    handover(gift);
+    window.setTimeout(()=>{
+      finishing=false;
+      if(active!==gift) return;
+      leave();
+      handover(gift);
+    },540);
     return;
   }
   if(puzzle.lesson===1||puzzle.lesson===3||puzzle.lesson===2&&action.target==='rack'||
@@ -325,7 +342,7 @@ function use(interaction:Interaction) {
 
 function handover(gift:Gift) {
   const {lesson,tier}=gift.ticket;
-  experience?.meet(lesson,true);
+  experience?.meet(lesson,giftDialogue[lesson-1],true);
   talking=undefined;
   conversation.hidden=false;
   const dayReady=chapterCount(local,tier)===4;
@@ -424,7 +441,7 @@ document.addEventListener('click',(event)=>{
   else if(data.lock!==undefined) experience?.lookMode();
   else if(data.sound!==undefined) { local.sound=!local.sound; save(); refresh(); cue(local.sound,'move'); }
   else if(data.journal!==undefined) {
-    if(!started) return;
+    if(!started||finishing) return;
     closeConversation();
     journal.hidden=!journal.hidden;
     refresh();
@@ -436,7 +453,7 @@ document.addEventListener('click',(event)=>{
   else if(data.accept&&isLesson(Number(data.accept))) void begin(Number(data.accept) as Lesson);
   else if(data.endConversation!==undefined) closeConversation();
   else if(data.point) experience?.use(data.point);
-  else if(data.leave!==undefined) leave();
+  else if(data.leave!==undefined&&!finishing) leave();
   else if(data.dismiss!==undefined) dialog.close();
   else if(data.gifts!==undefined) { closeConversation(); gifted=''; show('gifts'); }
   else if(data.wallet!==undefined) void openWallet();

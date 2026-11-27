@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Lesson } from '../puzzles.ts';
 import { block, orb, paint, rod, round, torus } from './materials.ts';
 import { garment, glass, plant } from './props.ts';
@@ -8,11 +9,11 @@ type Shape = readonly [number,number,number,number?];
 type Motion = 'idle' | 'walk' | 'talk' | 'work' | 'give' | 'receive';
 
 const family = {
-  eli:{ name:'Eli',height:1.38,skin:'#ab7657',hair:'#36241d',shirt:'#b87847',pants:'#344e56',shoes:'#51443a',eyes:'#553729',head:1.09,shoulders:.87 },
-  mom:{ name:'Maya',height:1.64,skin:'#ad7558',hair:'#34251e',shirt:'#567168',pants:'#615144',shoes:'#5a493c',eyes:'#54362a',head:1,shoulders:.97 },
-  dad:{ name:'Owen',height:1.76,skin:'#c08d70',hair:'#4c382c',shirt:'#3e5363',pants:'#5b5746',shoes:'#463c34',eyes:'#50533a',head:1.02,shoulders:1.12 },
-  grandma:{ name:'June',height:1.57,skin:'#bc866c',hair:'#b8afa2',shirt:'#8f5951',pants:'#605044',shoes:'#584040',eyes:'#5f493a',head:1.02,shoulders:.92 },
-  grandpa:{ name:'Cal',height:1.68,skin:'#b17e62',hair:'#999188',shirt:'#6f7652',pants:'#675342',shoes:'#514438',eyes:'#5c5843',head:1.01,shoulders:1.04 },
+  eli:{ name:'Eli',height:1.38,skin:'#ab7657',shirt:'#b87847',pants:'#344e56',shoes:'#51443a',eyes:'#553729',head:1.09,shoulders:.87 },
+  mom:{ name:'Maya',height:1.64,skin:'#ad7558',shirt:'#567168',pants:'#615144',shoes:'#5a493c',eyes:'#54362a',head:1,shoulders:.97 },
+  dad:{ name:'Owen',height:1.76,skin:'#c08d70',shirt:'#3e5363',pants:'#5b5746',shoes:'#463c34',eyes:'#50533a',head:1.02,shoulders:1.12 },
+  grandma:{ name:'June',height:1.57,skin:'#bc866c',shirt:'#8f5951',pants:'#605044',shoes:'#584040',eyes:'#5f493a',head:1.02,shoulders:.92 },
+  grandpa:{ name:'Cal',height:1.68,skin:'#b17e62',shirt:'#6f7652',pants:'#675342',shoes:'#514438',eyes:'#5c5843',head:1.01,shoulders:1.04 },
 } as const;
 
 export const relatives:{ lesson:Lesson; person:Exclude<Person,'eli'>; title:string; x:number;z:number }[]=[
@@ -73,66 +74,68 @@ function contact(parent:T.Group) {
   parent.add(shadow);
 }
 
-function face(parent:T.Group,skin:T.MeshStandardMaterial,person:Person) {
-  const info=family[person];
-  const hair=paint(info.hair,.83);
-  const head=at(parent,0,1.542,0);
-  head.scale.setScalar(info.head);
-  loft(head,skin,[
-    [-.087,.001,.002,.025],[-.080,.032,.038,.017],[-.062,.051,.057,.016],[-.039,.068,.061,.012],
-    [-.014,.075,.067,.010],[.014,.069,.073,.008],[.042,.069,.072,.004],[.070,.063,.067,-.004],
-    [.088,.048,.052,-.008],[.098,.025,.028,-.009],[.101,.001,.002,-.008],
-  ]);
-  for(const side of [-1,1]) {
-    orb(head,skin,side*.070,-.014,-.004,.017,.022,.012);
-    orb(head,paint('#9b6452'),side*.076,-.015,.006,.010,.014,.004);
-    orb(head,paint('#f4e4d2',.85),side*.031,.010,.071,.015,.0068,.0087);
-    orb(head,paint(info.eyes,.44),side*.031,.009,.079,.0062,.006,.002);
-    orb(head,paint('#2d2522',.59),side*.031,.009,.080,.0026,.0032,.0012);
-    orb(head,hair,side*.031,.029,.069,.017,.0033,.0037).rotation.z=side*.085;
-  }
-  orb(head,skin,0,.009,.077,.011,.026,.013);
-  orb(head,skin,0,-.017,.092,.0145,.011,.0107);
-  const lip=paint(person==='mom'||person==='grandma'?'#925a55':'#87594b',.77);
-  orb(head,lip,0,-.040,.075,.022,.0046,.0035);
-  orb(head,paint('#6c4740'),0,-.0395,.078,.0185,.0012,.0012);
-  const style=person==='mom'||person==='grandma';
-  loft(head,hair,[
-    [style?-.046:.019,style?.071:.077,.063,-.026], [.024,.079,.072,-.022],
-    [.049,.080,.075,-.010],[.080,.066,.071,-.006],[.104,.045,.046,0],[.114,.005,.009,0],
-  ]);
-  for(let i=0;i<6;i++) {
-    const x=(i-2.5)*.020;
-    const tuft=orb(head,hair,x,.062+Math.sin(i*.7)*.012,.040+(2.5-Math.abs(i-2.5))*.005,.023,.024,.032);
-    tuft.rotation.z=person==='eli'?-.48:.29;
-  }
-  if(person==='mom') orb(head,hair,.001,-.063,-.075,.037,.073,.036).rotation.x=-.22;
-  if(person==='grandma') orb(head,hair,.025,.055,-.073,.047,.039,.042);
-  if(person==='grandpa') {
-    const beard=paint('#847b72',.95);
-    orb(head,beard,0,-.066,.054,.046,.023,.020);
-    for(const side of [-1,1]) {
-      orb(head,beard,side*.025,-.032,.071,.015,.0043,.005).rotation.z=side*-.12;
-      orb(head,beard,side*.059,-.044,.043,.010,.022,.014);
+const leather = paint('#47382d',.83);
+const sclera = paint('#e4ded2',.42);
+const pupil = paint('#201e1b',.45);
+
+export async function loadFamilyFaces(actors: readonly Actor[]) {
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+  const {scene}=await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'house/family/faces.glb');
+  for(const actor of actors) {
+    const person=actor.person;
+    const skin=scene.getObjectByName(person+'_skin')!;
+    const hair=scene.getObjectByName(person+'_hair')!;
+    const features=actor.head.children[0] as T.Group;
+    (features.children[0] as T.Mesh).geometry.dispose();
+    features.clear();
+    features.add(skin,hair);
+    actor.torso.getObjectByName('placeholder-neck')!.visible=false;
+    for(const side of ['l','r']) {
+      const {x,y,z}=scene.getObjectByName(person+'_eye_'+side)!.position;
+      const eye=at(features,x,y,z+.001);
+      const size=person==='eli'?.011:.013;
+      orb(eye,sclera,0,0,0,size,size,size);
+      orb(eye,paint(family[person].eyes,.45),0,0,size*.91,size*.48,size*.47,size*.12);
+      orb(eye,pupil,0,0,size*1.02,size*.22,size*.24,size*.05);
+    }
+    if(person==='grandma'||person==='grandpa') {
+      const frame=paint(person==='grandma'?'#574034':'#514c43',.56,.20);
+      const eye=scene.getObjectByName(person+'_eye_l')!.position;
+      const z=eye.z+.023;
+      for(const side of [-1,1]) {
+        torus(features,frame,.021,.00165,side*eye.x,eye.y,z).scale.y=person==='grandma'?.72:.64;
+        rod(features,frame,new T.Vector3(side*(eye.x+.020),eye.y+.006,z),new T.Vector3(side*.078,eye.y+.003,.005),.0015);
+      }
+      rod(features,frame,new T.Vector3(-eye.x+.020,eye.y+.004,z),new T.Vector3(eye.x-.020,eye.y+.004,z),.0015);
     }
   }
-  if(person==='grandma'||person==='grandpa') {
-    const frames=paint(person==='grandma'?'#694e45':'#5b5550',.64,.20);
-    for(const side of [-1,1]) {
-      torus(head,frames,.021,.0023,side*.031,.009,.086).scale.y=.79;
-      rod(head,frames,new T.Vector3(side*.050,.015,.086),new T.Vector3(side*.078,.012,.007),.0018);
-      if(person==='grandma') orb(head,paint('#b09863',.35,.56),side*.077,-.030,.007,.0045,.005,.0038);
+}
+
+let clothWeave:T.CanvasTexture|undefined;
+function fabric(color:T.ColorRepresentation) {
+  if(!clothWeave) {
+    const canvas=document.createElement('canvas'); canvas.width=128; canvas.height=128;
+    const context=canvas.getContext('2d')!;
+    context.fillStyle='#808080';
+    context.fillRect(0,0,128,128);
+    for(let row=0;row<128;row+=4) {
+      for(let col=0;col<128;col+=4) {
+        context.fillStyle=(row+col)%8===0?'#ababab':'#555555';
+        context.fillRect(col,row,3,2);
+      }
     }
-    rod(head,frames,new T.Vector3(-.011,.011,.086),new T.Vector3(.011,.011,.086),.0017);
+    clothWeave=new T.CanvasTexture(canvas);
+    clothWeave.wrapS=clothWeave.wrapT=T.RepeatWrapping;
+    clothWeave.repeat.set(3,3);
   }
-  return head;
+  return new T.MeshStandardMaterial({color,roughness:.94,bumpMap:clothWeave,bumpScale:.0007});
 }
 
 type Arm={ shoulder:T.Group; elbow:T.Group; hand:T.Group };
-type Leg={ hip:T.Group; knee:T.Group };
+type Leg={ hip:T.Group; knee:T.Group; ankle:T.Group };
 export type Actor={
-  root:T.Group; torso:T.Group; head:T.Group; arms:Arm[]; legs:Leg[];
-  height:number; name:string; motion:Motion; heading:number;
+  root:T.Group; rig:T.Group; chest:T.Group; torso:T.Group; head:T.Group; arms:Arm[]; legs:Leg[];
+  height:number; name:string; person:Person; motion:Motion; heading:number; phase:number;
 };
 
 export function makeActor(parent:T.Object3D,person:Person) {
@@ -142,24 +145,27 @@ export function makeActor(parent:T.Object3D,person:Person) {
   contact(root);
   const rig=at(root,0,0,0);
   rig.scale.setScalar(info.height/1.66);
-  const torso=at(rig,0,0,0);
+  const chest=at(rig,0,.855,0);
+  const torso=at(chest,0,-.855,0);
   const skin=paint(info.skin,.69);
-  const textile=paint(info.shirt,.88);
+  const textile=fabric(info.shirt);
   const trim=paint(new T.Color(info.shirt).multiplyScalar(.75),.91);
-  const pants=paint(info.pants,.91);
+  const pants=fabric(info.pants);
   const shoes=paint(info.shoes,.66);
   const width=info.shoulders;
   loft(torso,textile,[
-    [.809,.095*width,.053,-.003],[.826,.145*width,.089,.001],[.882,.151*width,.093,.004],
-    [.960,.126*width,.081,0],[1.055,.135*width,.092,.003],[1.165,.169*width,.101,.001],
+    [.825,.139*width,.084,.002],[.837,.149*width,.089,.002],[.868,.149*width,.092,.004],[.910,.141*width,.088,.006],
+    [.960,.126*width,.081,0],[.994,.134*width,.086,.002],[1.055,.135*width,.092,.003],[1.115,.148*width,.093,.002],[1.165,.169*width,.101,.001],
     [1.272,.184*width,.088,-.002],[1.337,.166*width,.074,-.004],[1.385,.090*width,.056,-.004],
     [1.397,.051*width,.043,-.002],[1.397,.001,.001,-.001],
   ]);
-  loft(torso,skin,[[1.374,.043,.034],[1.475,.041,.033,.013]]);
+  const neck=loft(torso,skin,[[1.371,.043,.038,.004],[1.466,.039,.032,.006]]);
+  neck.name='placeholder-neck';
   torus(torso,trim,.049,.007,0,1.382,.004,true).scale.set(1.23,.84,1);
   if(person==='eli') {
-    const pocket=orb(torso,trim,0,.980,.087,.077,.039,.013);
-    pocket.rotation.x=-.14;
+    const pocket=block(torso,textile,.156,.068,.028,0,.968,.078,.013);
+    pocket.rotation.x=-.10;
+    for(const x of [-.070,.070]) rod(torso,trim,new T.Vector3(x,.987,.089),new T.Vector3(x*.63,.946,.092),.0024);
     for(const x of [-.024,.024]) rod(torso,paint('#d9bd9a'),new T.Vector3(x,1.365,.043),new T.Vector3(x*.91,1.252,.075),.0029);
   } else if(person==='dad'||person==='grandpa'||person==='grandma') {
     rod(torso,trim,new T.Vector3(0,1.35,.062),new T.Vector3(0,.852,.093),.007);
@@ -170,28 +176,53 @@ export function makeActor(parent:T.Object3D,person:Person) {
   } else {
     orb(torso,trim,-.099,1.186,.077,.0045,.005,.0025);
   }
-  const head=face(torso,skin,person);
+  loft(torso,pants,[[.792,.108*width,.065],[.827,.144*width,.085],[.872,.139*width,.083]]);
+  const head=at(torso,0,1.422,0);
+  const features=at(head,0,.120,0);
+  features.scale.setScalar(info.head);
+  orb(features,skin,0,.004,0,.075,.104,.080);
   const arms:Arm[]=[], legs:Leg[]=[];
   for(const side of [-1,1]) {
-    const shoulder=at(torso,side*.168*width,1.298,.002);
-    loft(shoulder,textile,[[0,.047,.046],[-.054,.055,.052],[-.14,.040,.041],[-.234,.033,.033],[-.265,.030,.032]]);
+    const shoulder=at(torso,side*.155*width,1.298,.002);
+    loft(shoulder,textile,[[.046,.001,.001],[.023,.037,.038],[-.007,.051,.047],[-.054,.055,.052],[-.14,.040,.041],[-.234,.033,.033],[-.265,.030,.032]]);
     const elbow=at(shoulder,0,-.25,.002);
-    loft(elbow,textile,[[.019,.032,.033],[-.046,.035,.033],[-.13,.028,.029],[-.224,.023,.023],[-.235,.023,.022]]);
-    loft(elbow,trim,[[-.208,.024,.025],[-.235,.023,.023]]);
+    orb(elbow,textile,0,-.004,0,.034,.046,.033);
+    const sleeve:Shape[]=[[.019,.032,.033],[-.046,.035,.033],[-.11,.032,.034]];
+    if(person!=='dad') sleeve.push([-.16,.027,.028],[-.224,.023,.023]);
+    loft(elbow,textile,sleeve);
+    if(person==='dad') {
+      loft(elbow,trim,[[-.114,.033,.035],[-.145,.033,.033]]);
+      loft(elbow,skin,[[-.146,.029,.028],[-.192,.026,.023],[-.241,.020,.019]]);
+    } else loft(elbow,trim,[[-.205,.025,.027],[-.241,.023,.023]]);
     const hand=at(elbow,0,-.253,.006);
-    orb(hand,skin,0,-.008,0,.025,.045,.016);
-    orb(hand,skin,-side*.021,-.006,.006,.009,.021,.010).rotation.z=side*.27;
+    orb(hand,skin,0,-.006,0,.022,.024,.015);
+    orb(hand,skin,-side*.022,-.010,.006,.008,.017,.010).rotation.z=side*.33;
+    for(let finger=0;finger<4;finger++) {
+      const x=side*(finger-1.5)*.010;
+      const length=[.024,.029,.027,.021][finger];
+      orb(hand,skin,x,-.025,.001,.0067,length*.64,.0078).rotation.x=-.21;
+      orb(hand,skin,x,-.025-length*.73,.006,.006,length*.35,.0065).rotation.x=-.37;
+    }
+    const bones=hand.children.map(child=>{
+      const mesh=child as T.Mesh;
+      mesh.updateMatrix();
+      return mesh.geometry.applyMatrix4(mesh.matrix);
+    });
+    hand.clear();
+    hand.add(new T.Mesh(mergeGeometries(bones),skin));
+    for(const geometry of bones) geometry.dispose();
     arms.push({shoulder,elbow,hand});
     const hip=at(rig,side*.077*width,.854,0);
-    loft(hip,pants,[[.022,.070,.077],[-.133,.063,.067],[-.250,.052,.062],[-.369,.044,.048]]);
+    loft(hip,pants,[[.022,.070,.077],[-.108,.066,.072],[-.170,.064,.068],[-.250,.052,.062],[-.331,.049,.053],[-.369,.044,.048]]);
     const knee=at(hip,0,-.365,0);
     loft(knee,pants,[[.006,.044,.048],[-.113,.045,.045],[-.237,.038,.039],[-.356,.031,.033],[-.418,.034,.035]]);
     orb(knee,shoes,0,-.456,.026,.047,.031,.092);
-    block(knee,trim,.074,.013,.161,0,-.482,.035,.006);
-    legs.push({hip,knee});
+    block(knee,leather,.078,.015,.162,0,-.482,.035,.007);
+    const ankle=at(knee,0,-.418,0);
+    legs.push({hip,knee,ankle});
   }
   root.traverse((part)=>{ if(part instanceof T.Mesh) part.castShadow=false; });
-  return {root,torso,head,arms,legs,height:info.height,name:info.name,motion:'idle',heading:0} satisfies Actor;
+  return {root,rig,chest,torso,head,arms,legs,height:info.height,name:info.name,person,motion:'idle',heading:0,phase:Object.keys(family).indexOf(person)*1.71} satisfies Actor;
 }
 
 export function faceToward(actor:Actor,x:number,z:number) {
@@ -199,27 +230,63 @@ export function faceToward(actor:Actor,x:number,z:number) {
   if(Math.hypot(dx,dz)>.01) actor.heading=Math.atan2(dx,dz);
 }
 
-export function poseActor(actor:Actor,motion:Motion,t:number,weight=1) {
+export function poseActor(actor:Actor,motion:Motion,t:number,weight=1,dt=1) {
   actor.motion=motion;
-  actor.root.rotation.y=actor.heading;
-  actor.torso.position.y=motion==='walk'?Math.abs(Math.sin(t*9))*.016:0;
-  actor.head.rotation.x=motion==='work'?.14:motion==='talk'?Math.sin(t*4)*.035:0;
-  actor.head.rotation.z=motion==='talk'?.052:0;
-  const gait=motion==='walk'?Math.sin(t*8.5)*.49*weight:0;
+  const a=1-Math.exp(-dt*11);
+  const step=t*9;
+  const sway=t*1.48+actor.phase;
+  const gait=motion==='walk'?Math.sin(step)*.54*weight:0;
+  const lean=motion==='work'?.12:motion==='walk'?.055:.014;
+  const gesturing=motion==='talk'?.52+.28*Math.sin(t*3.9):0;
+  const turning=actor.heading-actor.root.rotation.y;
+  actor.root.rotation.y+=Math.atan2(Math.sin(turning),Math.cos(turning))*a;
+  const ease=(value:number,goal:number)=>T.MathUtils.lerp(value,goal,a);
+  actor.chest.rotation.x=ease(actor.chest.rotation.x,lean+Math.sin(sway)*.014);
+  actor.chest.rotation.z=ease(actor.chest.rotation.z,Math.sin(sway*.61)*.038+gait*.045);
+  actor.chest.rotation.y=ease(actor.chest.rotation.y,gait*.19+gesturing*.060);
+  actor.chest.position.y=ease(actor.chest.position.y,.855+(motion==='walk'?Math.sin(step*2+.9)*.013:Math.sin(sway)*.005));
+  actor.head.rotation.x=ease(actor.head.rotation.x,motion==='work'?.17:Math.sin(sway*1.56)*.034+gesturing*.035-(actor.person==='eli'&&motion==='idle'?.05:0));
+  actor.head.rotation.y=ease(actor.head.rotation.y,Math.sin(sway*.77)*.065-gait*.12);
+  actor.head.rotation.z=ease(actor.head.rotation.z,Math.sin(sway*.72)*.041+gesturing*.04);
   for(let i=0;i<2;i++) {
     const side=i===0?-1:1;
     const {hip,knee}=actor.legs[i];
-    hip.rotation.x=side*gait;
-    knee.rotation.x=motion==='walk'?Math.max(0,-side*gait)*.93:0;
-    const {shoulder,elbow}=actor.arms[i];
-    const moving=motion==='work'&&i===1;
-    const offering=(motion==='give'&&i===1)||(motion==='receive'&&i===0);
-    const speaking=motion==='talk'&&i===1;
-    shoulder.rotation.z=(i===1?1:-1)*(offering?.19:.079);
-    shoulder.rotation.x=offering?-.68:moving?-.49:speaking?-.37:-side*gait*.60;
-    elbow.rotation.x=offering?-.75:moving?-.88:speaking?-.75:-.14;
-    elbow.rotation.z=offering?.065*side:0;
+    const stride=side*gait;
+    hip.rotation.x=ease(hip.rotation.x,stride+(i===0?-.040:.025));
+    hip.rotation.z=ease(hip.rotation.z,side*.052);
+    knee.rotation.x=ease(knee.rotation.x,(motion==='walk'?Math.max(0,-stride)*.92:0)+(i===0?.075:.041));
+    const {shoulder,elbow,hand}=actor.arms[i];
+    const talking=i===1?gesturing:gesturing*.31;
+    const working=motion==='work'?(i===1?1:.52):0;
+    const offering=motion==='give'&&i===1||motion==='receive'&&i===0?1:0;
+    shoulder.rotation.z=ease(shoulder.rotation.z,side*(.126+talking*.20+working*.10));
+    shoulder.rotation.x=ease(shoulder.rotation.x,-.035+stride*.75-talking*.66-working*.42-offering*.55);
+    shoulder.rotation.y=ease(shoulder.rotation.y,-side*(.09+talking*.38+working*.22));
+    elbow.rotation.x=ease(elbow.rotation.x,-.14-talking*.84-working*.64-offering*.76+Math.sin(sway+side)*.045);
+    elbow.rotation.z=ease(elbow.rotation.z,-side*(.038+talking*.08));
+    hand.rotation.x=ease(hand.rotation.x,-.10-working*.16+talking*.09);
+    hand.rotation.y=ease(hand.rotation.y,side*(.30+offering*.45));
   }
+}
+
+const down=new T.Vector3(0,-1,0);
+export function reach(actor:Actor,index:number,destination:T.Vector3,weight:number) {
+  const {shoulder,elbow}=actor.arms[index];
+  const upper=.25,lower=.253;
+  const offset=actor.torso.worldToLocal(destination.clone()).sub(shoulder.position);
+  const length=T.MathUtils.clamp(offset.length(),.04,upper+lower-.005);
+  const axis=offset.normalize();
+  // Bend the elbow down and slightly out so the forearm clears the body.
+  const pole=new T.Vector3(index===0?-.36:.36,-1,-.20);
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+  const along=(upper**2-lower**2+length**2)/(2*length);
+  const bend=Math.sqrt(Math.max(0,upper**2-along**2));
+  const upperDirection=axis.clone().multiplyScalar(along).addScaledVector(pole,bend);
+  const lowerDirection=axis.multiplyScalar(length).sub(upperDirection);
+  const upperRotation=new T.Quaternion().setFromUnitVectors(down,upperDirection.normalize());
+  const lowerRotation=new T.Quaternion().setFromUnitVectors(down,lowerDirection.normalize().applyQuaternion(upperRotation.clone().invert()));
+  shoulder.quaternion.slerp(upperRotation,weight);
+  elbow.quaternion.slerp(lowerRotation,weight);
 }
 
 export function keepsake(parent:T.Object3D,lesson:Lesson) {

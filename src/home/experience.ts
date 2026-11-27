@@ -1,11 +1,14 @@
 import * as T from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { readLine, type Speech } from './speech.ts';
+import type { Avatar } from './avatars.ts';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Lesson, Puzzle, newWork } from '../puzzles.ts';
 import { buildHouse, stations, type Station } from './house.ts';
 import { findRoute, slide, walkable, type Ground } from './navigation.ts';
-import { Workroom, type Hotspot, type Interaction, type StationView } from './workroom.ts';
-import { disposeObjects } from './materials.ts';
-import { faceToward, keepsake, makeActor, poseActor, relatives, type Actor } from './people.ts';
+import { Workroom, type ChoreGesture, type Hotspot, type Interaction, type StationView } from './workroom.ts';
+import { disposeObjects, orb, paint } from './materials.ts';
+import { faceToward, keepsake, makeActor, poseActor, reach, relatives, loadFamilyFaces, type Actor } from './people.ts';
 
 type Work=ReturnType<typeof newWork>;
 type Target = { key:string; label:string; x:number; y:number; active:boolean };
@@ -18,8 +21,8 @@ type Callbacks = {
 };
 const bootPosition = new T.Vector3(-.39,1.54,.34);
 const bootLook = new T.Vector3(2.15,1.16,-3.98);
-const introPosition = new T.Vector3(1.11,1.55,-1.89);
-const introLook = new T.Vector3(.31,.91,.31);
+const introPosition = new T.Vector3(-3.76,1.50,1.23);
+const introLook = new T.Vector3(-3.59,1.15,3.08);
 const fov=55;
 const moveKeys=new Set(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown']);
 const Y=new T.Vector3(0,1,0);
@@ -44,7 +47,17 @@ export class HouseExperience {
   private pitch=0;
   private workPose?: { position:T.Vector3; rotation:T.Quaternion };
   private station?:Station;
-  private visit?: { lesson:Lesson; since:number; reward?:T.Group; settled:boolean };
+  private visit?: { lesson:Lesson; since:number; reward?:T.Group; speech:Speech };
+  private avatarLoader?: Promise<ReturnType<typeof import('./avatars.ts').avatarLibrary>>;
+  private readonly avatarRequests=new Map<Actor,Promise<void>>();
+  private readonly avatars=new Map<Actor,Avatar>();
+  private fallback?:Promise<void>;
+  private effects?:ReturnType<typeof import('./rendering.ts').houseEffects>;
+  private shadowAt=0;
+  private readonly gaze=new T.Vector3();
+  private chore?: ChoreGesture & { since:number; drops?:T.Group };
+  private readonly pace=new T.Vector3();
+  private readonly reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   private done=new Set<Lesson>();
   private route:Ground[]=[];
   private arrive?:()=>void;
@@ -64,34 +77,37 @@ export class HouseExperience {
 
   constructor(private readonly canvas:HTMLCanvasElement,private readonly callbacks:Callbacks) {
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+    this.ray.layers.enable(1);
     const gl=this.renderer.getContext();
     const detail=gl.getExtension('WEBGL_debug_renderer_info');
     this.software=!!detail && /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(detail.UNMASKED_RENDERER_WEBGL)));
-    this.renderer.setPixelRatio(this.software?.59:Math.min(window.devicePixelRatio,1.55));
+    this.renderer.setPixelRatio(this.software?.64:Math.min(window.devicePixelRatio,1.25));
     this.renderer.outputColorSpace=T.SRGBColorSpace;
     this.renderer.toneMapping=T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure=1.04;
     this.renderer.shadowMap.enabled=!this.software;
-    this.renderer.shadowMap.type=T.PCFSoftShadowMap;
+    this.renderer.shadowMap.type=T.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate=false;
     this.renderer.shadowMap.needsUpdate=true;
     this.scene.background=new T.Color('#8997a4');
-    if(!this.software) {
-      const environment=new RoomEnvironment();
-      const pmrem=new T.PMREMGenerator(this.renderer);
-      this.scene.environment=pmrem.fromScene(environment,.035).texture;
-      this.scene.environmentIntensity=.35;
-      environment.dispose();
-      pmrem.dispose();
-    }
+    if(!this.software) this.prepareLighting();
     T.DefaultLoadingManager.onLoad=()=>{ this.dirty=true; };
     this.camera.position.copy(bootPosition);
     this.camera.lookAt(bootLook);
     this.anglesFrom(this.camera.quaternion);
-    this.camera.position.copy(introPosition);
-    this.camera.lookAt(introLook);
     this.resetActors();
-    faceToward(this.son,introPosition.x,introPosition.z);
+    this.son.root.position.set(-3.86,0,3.19);
+    faceToward(this.son,-4.51,2.70);
+    const mom=this.family.get(1)!;
+    faceToward(mom,-3.80,2.65);
+    poseActor(mom,'idle',0);
+    this.son.root.visible=mom.root.visible=false;
+    for(const actor of [this.son,mom]) {
+      void this.requestAvatar(actor).finally(()=>{
+        actor.root.visible=true;
+        this.dirty=true;
+      });
+    }
     poseActor(this.son,'idle',0);
     this.resize();
     new ResizeObserver(()=>this.resize()).observe(canvas);
@@ -99,7 +115,77 @@ export class HouseExperience {
     this.renderer.setAnimationLoop(()=>this.frame());
   }
 
-  start() { this.enabled=true; this.dirty=true; }
+  private prepareLighting() {
+    const pmrem=new T.PMREMGenerator(this.renderer);
+    const room=new RoomEnvironment();
+    const fallback=pmrem.fromScene(room,.035);
+    room.dispose();
+    this.scene.environment=fallback.texture;
+    this.scene.environmentIntensity=.33;
+    void new HDRLoader().loadAsync(import.meta.env.BASE_URL+'house/indoor-1k.hdr')
+      .then(texture=>{
+        try {
+          this.scene.environment=pmrem.fromEquirectangular(texture).texture;
+          this.scene.environmentRotation.y=.85;
+          fallback.dispose();
+          this.dirty=true;
+        } finally {
+          texture.dispose();
+        }
+      })
+      .catch(error=>console.warn('Indoor HDRI could not load',error))
+      .finally(()=>pmrem.dispose());
+    if(this.renderer.extensions.has('EXT_color_buffer_float') && !matchMedia('(pointer: coarse)').matches) {
+      void import('./rendering.ts').then(({houseEffects})=>{
+        this.effects=houseEffects(this.renderer,this.scene,this.camera);
+        this.effects.resize(this.canvas.clientWidth,this.canvas.clientHeight);
+        this.dirty=true;
+      }).catch(error=>console.warn('House post-processing could not start',error));
+    }
+  }
+
+  private requestAvatar(actor:Actor) {
+    const requested=this.avatarRequests.get(actor);
+    if(requested) return requested;
+    this.avatarLoader??=import('./avatars.ts').then(({avatarLibrary})=>avatarLibrary(this.renderer));
+    const pending=this.avatarLoader.then(load=>load(actor,!this.software))
+      .catch(error=>console.warn('The avatar loader could not start',error))
+      .then(avatar=>{
+        if(avatar) {
+          this.avatars.set(actor,avatar);
+          this.renderer.shadowMap.needsUpdate=true;
+        } else {
+          this.fallback??=loadFamilyFaces([this.son,...this.family.values()])
+            .catch(error=>console.warn('Family meshes could not load',error));
+          return this.fallback;
+        }
+      }).finally(()=>{ this.dirty=true; });
+    this.avatarRequests.set(actor,pending);
+    return pending;
+  }
+
+  private eyesOf(actor:Actor) {
+    return this.gaze.copy(actor.root.position).addScaledVector(Y,actor.height*.93);
+  }
+
+  private handOf(actor:Actor,index:number) {
+    const wrist=this.avatars.get(actor)?.hands[index];
+    if(wrist) {
+      // Place the gift just forward of the wrist, at palm height.
+      const point=wrist.getWorldPosition(new T.Vector3());
+      return point.add(new T.Vector3(Math.sin(actor.heading)*.035,0,Math.cos(actor.heading)*.035));
+    }
+    return actor.arms[index].hand.localToWorld(new T.Vector3(0,-.016,.009));
+  }
+
+  start() {
+    this.enabled=true;
+    this.son.root.visible=this.family.get(1)!.root.visible=true;
+    this.camera.position.copy(bootPosition);
+    this.camera.lookAt(bootLook);
+    this.resetActors();
+    this.dirty=true;
+  }
 
   pause(value:boolean) {
     this.blocked=value;
@@ -128,7 +214,7 @@ export class HouseExperience {
     const adult=this.family.get(lesson)!;
     faceToward(adult,station.x,station.z);
     poseActor(adult,'work',0);
-    this.son.root.position.set(station.x-station.front*1.33,0,station.z+station.front*.49);
+    this.son.root.position.set(station.x-station.front*(station.id===4?.89:1.04),0,station.z+station.front*.60);
     faceToward(this.son,station.x,station.z);
     poseActor(this.son,'work',0);
     this.house.setReady(this.done,lesson);
@@ -143,18 +229,20 @@ export class HouseExperience {
       this.pitch=-.035;
     }
     this.station=undefined;
+    this.clearChore();
     this.clearVisit();
     this.workPose=undefined;
     this.applyFov();
     this.camera.updateProjectionMatrix();
     this.workshop.close();
+    this.callbacks.frame([], '');
     this.resetActors();
     this.house.setReady(this.done);
     this.dirty=true;
     this.hint='';
   }
 
-  meet(lesson:Lesson,reward=false) {
+  meet(lesson:Lesson, line:string, reward=false) {
     this.close();
     this.cancelWalk();
     this.inputs.clear();
@@ -162,10 +250,13 @@ export class HouseExperience {
     const station=stations[lesson-1];
     const adult=this.family.get(lesson)!;
     this.son.root.position.set(station.x,0,station.approach);
-    faceToward(this.son,adult.root.position.x,adult.root.position.z);
-    faceToward(adult,this.son.root.position.x,this.son.root.position.z);
+    if(reward) this.son.root.position.lerp(adult.root.position,.18);
+    const bias=station.front*.38;
+    faceToward(this.son,adult.root.position.x,adult.root.position.z+bias);
+    faceToward(adult,this.son.root.position.x,this.son.root.position.z+bias);
     const prop=reward?keepsake(this.scene,lesson):undefined;
-    this.visit={lesson,since:performance.now(),reward:prop,settled:false};
+    this.visit={lesson,since:performance.now(),reward:prop,speech:readLine(line)};
+    void this.requestAvatar(adult);
     this.setVisitPose();
     this.animateVisit(this.visit.since);
     this.dirty=true;
@@ -198,42 +289,119 @@ export class HouseExperience {
     const adult=this.family.get(station.id)!;
     const middle=this.son.root.position.clone().add(adult.root.position).multiplyScalar(.5);
     const narrow=this.camera.aspect<.8;
-    const distance=station.id===3?1.56:1.88;
-    const position=middle.clone().add(new T.Vector3(station.front*.13,1.34,station.front*distance));
-    const aim=middle.clone().add(new T.Vector3(0,1.02,0));
+    const distance=(station.id===3?1.56:1.88)+(narrow?.14:0);
+    const position=middle.clone().add(new T.Vector3(station.front*.21,1.47,station.front*distance));
+    const aim=middle.clone().add(new T.Vector3(0,1.18,0));
     const orient=new T.Matrix4().lookAt(position,aim,Y);
-    this.camera.fov=narrow?66:53;
+    this.camera.fov=narrow?83:48;
     this.camera.updateProjectionMatrix();
     this.workPose={position,rotation:new T.Quaternion().setFromRotationMatrix(orient)};
   }
 
-  private animateVisit(now:number) {
+  private animateVisit(now:number,dt=1) {
     const visit=this.visit;
-    if(!visit||visit.settled) return;
+    if(!visit) return;
     const adult=this.family.get(visit.lesson)!;
-    const elapsed=now-visit.since;
+    const elapsed=(now-visit.since)/1000;
+    const talking=elapsed<visit.speech.duration;
+    const cue=visit.speech.at(elapsed);
+    const blink=!this.reducedMotion.matches;
+    const time=now/1000;
     if(!visit.reward) {
-      poseActor(adult,elapsed<900?'talk':'idle',elapsed/1000);
-      poseActor(this.son,'idle',elapsed/1000);
-    } else {
-      poseActor(adult,'give',elapsed/1000);
-      poseActor(this.son,'receive',elapsed/1000);
-      const p=T.MathUtils.smoothstep(elapsed,240,1010);
-      const from=adult.arms[1].hand.getWorldPosition(new T.Vector3());
-      const to=this.son.arms[0].hand.getWorldPosition(new T.Vector3());
-      visit.reward.position.copy(from.lerp(to,p));
-      visit.reward.position.y+=.073+Math.sin(p*Math.PI)*.085;
-      visit.reward.rotation.y=adult.heading+.54;
+      poseActor(adult,talking?'talk':'idle',time,1,dt);
+      poseActor(this.son,'idle',time,1,dt);
+      this.avatars.get(adult)?.frame(time,dt,this.eyesOf(this.son),cue,blink);
+      this.avatars.get(this.son)?.frame(time,dt,this.eyesOf(adult),undefined,blink);
+      return;
     }
-    visit.settled=elapsed>1100;
+    const passing=T.MathUtils.smoothstep(elapsed,.30,1.02);
+    const reachAdult=T.MathUtils.smoothstep(elapsed,.05,.50)*(1-T.MathUtils.smoothstep(elapsed,1.01,1.62));
+    const reachEli=T.MathUtils.smoothstep(elapsed,.25,.70)*(1-T.MathUtils.smoothstep(elapsed,1.2,1.9));
+    poseActor(adult,elapsed<1?'give':talking?'talk':'idle',time,1,dt);
+    poseActor(this.son,'receive',now/1000,1,dt);
+    const shared=adult.root.position.clone().lerp(this.son.root.position,.56);
+    shared.y=.99;
+    reach(adult,1,shared,reachAdult);
+    reach(this.son,0,shared,reachEli);
+    this.avatars.get(adult)?.frame(time,dt,this.eyesOf(this.son),cue,blink);
+    this.avatars.get(this.son)?.frame(time,dt,this.eyesOf(adult),undefined,blink);
+    const from=this.handOf(adult,1);
+    const to=this.handOf(this.son,0);
+    visit.reward.position.copy(from.lerp(to,passing));
+    visit.reward.position.y+=.014+Math.sin(passing*Math.PI)*.025;
+    visit.reward.rotation.y=adult.heading+.54;
+  }
+
+  perform(interaction:Interaction) {
+    if(!this.station) return;
+    const gesture=this.workshop.gesture(interaction);
+    if(!gesture) return;
+    this.clearChore();
+    const {held,verb}=gesture;
+    if(held) this.scene.add(held);
+    let drops:T.Group|undefined;
+    if(verb==='water'||verb==='faucet'||verb==='drain'||interaction.kind==='act'&&interaction.action.verb==='scrub') {
+      drops=new T.Group();
+      const wet=verb==='water'||verb==='faucet'||verb==='drain';
+      for(let index=0;index<14;index++) {
+        const bead=orb(drops,paint(wet?'#b1d3de':'#f2ede2',.27),0,0,0,wet?.0045:.008,wet?.011:.007,wet?.005:.008);
+        bead.castShadow=false;
+      }
+      this.scene.add(drops);
+    }
+    this.chore={...gesture,drops,since:performance.now()};
     this.dirty=true;
+  }
+
+  private clearChore() {
+    for(const effect of [this.chore?.held,this.chore?.drops]) {
+      if(!effect) continue;
+      disposeObjects(effect);
+      effect.removeFromParent();
+    }
+    this.chore=undefined;
+  }
+
+  private animateChore(now:number,dt:number) {
+    const station=this.station;
+    if(!station) return;
+    const chore=this.chore;
+    const progress=chore?T.MathUtils.clamp((now-chore.since)/510,0,1):0;
+    const target=chore?.start.clone().lerp(chore.end,T.MathUtils.smoothstep(progress,.04,.94));
+    if(target&&chore) {
+      target.y+=Math.sin(progress*Math.PI)*(chore.held?.13:.032);
+      if(chore.held) {
+        chore.held.position.copy(target);
+        chore.held.rotation.z=Math.sin(progress*Math.PI)*(chore.verb==='water'?-1.02:chore.verb==='compost'?-.64:.18);
+      }
+      if(chore.drops) {
+        chore.drops.position.copy(chore.end);
+        chore.drops.children.forEach((drop,i)=>{
+          const step=(i/14+progress*2.3)%1;
+          drop.position.set(Math.cos(i*2.4)*.038*step,.14*(1-step),Math.sin(i*2.4)*.038*step);
+          drop.visible=progress>.12&&progress<.94;
+        });
+      }
+    }
+    // Eli shuffles along the front edge of the work surface, clear of cabinets and chairs.
+    const x=target?T.MathUtils.clamp(target.x,station.x-1.04,station.x+1.04):this.son.root.position.x;
+    this.pace.set(x,0,station.z+station.front*(station.id===3?.72:.56));
+    const moving=this.son.root.position.distanceToSquared(this.pace)>.007;
+    this.son.root.position.lerp(this.pace,1-Math.exp(-dt*9));
+    faceToward(this.son,target?.x??station.x,target?.z??station.z);
+    poseActor(this.son,moving?'walk':'work',now/1000,moving?.48:1,dt);
+    if(target) {
+      target.y+=chore?.held?.045:.012;
+      reach(this.son,1,target,T.MathUtils.smoothstep(progress,0,.19)*(1-T.MathUtils.smoothstep(progress,.79,1)));
+    }
+    if(chore&&progress>=1) this.clearChore();
   }
 
   update(puzzle:Puzzle,work:Work,view:StationView) {
     this.workshop.show(this.house.zones.get(puzzle.lesson)!,puzzle,work,view);
     this.scene.updateMatrixWorld(true);
     if(this.station) this.renderer.shadowMap.needsUpdate=true;
-    this.overlayTick=0;
+    this.drawOverlay(performance.now());
     this.dirty=true;
   }
 
@@ -250,6 +418,7 @@ export class HouseExperience {
   }
 
   go(lesson:Lesson,enter=false) {
+    void this.requestAvatar(this.family.get(lesson)!);
     if(this.station||this.visit) this.close();
     const station=stations[lesson-1];
     if(Math.hypot(this.player.x-station.x,this.player.z-station.approach)<.43) {
@@ -294,8 +463,17 @@ export class HouseExperience {
     this.camera.aspect=w/h;
     if(this.visit) this.setVisitPose();
     else if(this.station) this.setWorkPose(this.station);
-    else this.applyFov();
+    else {
+      this.applyFov();
+      if(!this.enabled) {
+        this.camera.position.copy(introPosition);
+        const aim=introLook.clone();
+        if(this.camera.aspect<.85) aim.x=-4.12;
+        this.camera.lookAt(aim);
+      }
+    }
     this.camera.updateProjectionMatrix();
+    this.effects?.resize(w,h);
     this.dirty=true;
   }
 
@@ -305,11 +483,11 @@ export class HouseExperience {
 
   private setWorkPose(station:Station) {
     const narrow=T.MathUtils.clamp((.85-this.camera.aspect)/.45,0,1);
-    this.camera.fov=52+narrow*34;
+    this.camera.fov=50+narrow*35;
     this.camera.updateProjectionMatrix();
-    const position=new T.Vector3(station.x,Math.min(2.66,station.y+station.cameraHeight+narrow*.60),
-      station.z+station.front*(station.cameraDistance+narrow*1.08));
-    const aim=new T.Vector3(station.x,station.y+.038,station.z+station.front*.05);
+    const position=new T.Vector3(station.x-station.front*.16,Math.min(2.94,station.y+station.cameraHeight+.17+narrow*.52),
+      station.z+station.front*(station.cameraDistance+.53+narrow*.82));
+    const aim=new T.Vector3(station.x-station.front*.04,station.y+.058,station.z+station.front*.08);
     const orient=new T.Matrix4().lookAt(position,aim,Y);
     this.workPose={position,rotation:new T.Quaternion().setFromRotationMatrix(orient)};
   }
@@ -364,14 +542,8 @@ export class HouseExperience {
     const shiftX=this.player.x-beforeX,shiftZ=this.player.z-beforeZ;
     const walking=Math.hypot(shiftX,shiftZ)>.001;
     this.son.root.position.set(this.player.x,0,this.player.z);
-    if(walking) {
-      faceToward(this.son,this.player.x+shiftX,this.player.z+shiftZ);
-      poseActor(this.son,'walk',performance.now()/1000,Math.min(1,Math.hypot(shiftX,shiftZ)/(dt*2.65)));
-      this.dirty=true;
-    } else if(this.son.motion==='walk') {
-      poseActor(this.son,'idle',0);
-      this.dirty=true;
-    }
+    if(walking) faceToward(this.son,this.player.x+shiftX,this.player.z+shiftZ);
+    poseActor(this.son,walking?'walk':'idle',this.last/1000,Math.min(1,Math.hypot(shiftX,shiftZ)/(dt*2.65)),dt);
     const offset=Math.min(1.90,.55+this.camera.aspect*.95);
     const sin=Math.sin(this.yaw),cos=Math.cos(this.yaw);
     let trail=.0;
@@ -401,18 +573,45 @@ export class HouseExperience {
     const dt=Math.min(.42,Math.max(.001,(now-this.last)/1000));
     this.last=now;
     this.moveCamera(dt);
-    this.animateVisit(now);
+    this.animateVisit(now,dt);
+    this.animateChore(now,dt);
+    const time=now/1000;
+    const blink=!this.reducedMotion.matches;
+    if(!this.enabled) poseActor(this.son,'idle',time,1,dt);
+    if(!this.visit) this.avatars.get(this.son)?.frame(time,dt,undefined,undefined,blink);
+    for(const [lesson,adult] of this.family) {
+      if(this.visit?.lesson===lesson) continue;
+      const distance=adult.root.position.distanceTo(this.son.root.position);
+      if(this.enabled && !this.avatarRequests.has(adult) && distance<3.3 && this.sameArea(stations[lesson-1])) void this.requestAvatar(adult);
+      if(distance>6) continue;
+      poseActor(adult,'idle',time,1,dt);
+      const lookAt=distance<2 && !this.station?this.eyesOf(this.son):undefined;
+      this.avatars.get(adult)?.frame(time,dt,lookAt,undefined,blink);
+    }
     const cameraMoved=this.renderedPosition.distanceToSquared(this.camera.position)>1e-6 ||
       1-Math.abs(this.renderedRotation.dot(this.camera.quaternion))>4e-7;
-    if((this.dirty || cameraMoved) && (!this.software || now-this.renderedAt>=52)) {
-      this.renderer.render(this.scene,this.camera);
+    const speaking=this.visit && now-this.visit.since < Math.max(2,this.visit.speech.duration)*1000;
+    const moving=!!this.chore||cameraMoved||this.son.motion==='walk'||!!speaking;
+    const animate=moving||!this.reducedMotion.matches;
+    const interval=this.software?(moving?60:135):0;
+    if((this.dirty||animate) && now-this.renderedAt>=interval) {
+      if(!this.software && this.avatars.size && now-this.shadowAt>86) {
+        this.renderer.shadowMap.needsUpdate=true;
+        this.shadowAt=now;
+      }
+      if(this.effects) this.effects.render(dt);
+      else this.renderer.render(this.scene,this.camera);
       this.renderedPosition.copy(this.camera.position);
       this.renderedRotation.copy(this.camera.quaternion);
       this.renderedAt=now;
       this.dirty=false;
     }
-    if(now-this.overlayTick<42) return;
+    if(now-this.overlayTick>=42) this.drawOverlay(now);
+  }
+
+  private drawOverlay(now:number) {
     this.overlayTick=now;
+    this.camera.updateMatrixWorld();
     const targets:Target[]=[];
     if(this.enabled && !this.blocked && this.station) {
       for(const target of this.workshop.targets) {

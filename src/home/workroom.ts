@@ -6,6 +6,7 @@ import { basket, garment, glass, oak, plant, plate, steel, utensil, waterCan } f
 type Work = ReturnType<typeof newWork>;
 export type Interaction = { kind:'select'; item:string } | { kind:'inspect'; item:string } | { kind:'act'; action:Action };
 export type Hotspot = { key:string; label:string; mesh:T.Mesh; interaction:Interaction };
+export type ChoreGesture = { start:T.Vector3; end:T.Vector3; held?:T.Group; verb:string };
 export type StationView = { selected:string };
 const invisible = new T.MeshBasicMaterial({ colorWrite:false, depthWrite:false });
 const parchment = paint('#b6a78c',.92);
@@ -18,16 +19,25 @@ const data = [
 export class Workroom {
   readonly root = new T.Group();
   targets: Hotspot[] = [];
+  private readonly props=new Map<string,T.Group>();
+  private readonly soil=new Map<string,T.Vector3>();
+  private plate?:T.Group;
 
   close() {
     disposeObjects(this.root);
     this.root.removeFromParent();
     this.targets=[];
+    this.props.clear();
+    this.soil.clear();
+    this.plate=undefined;
   }
 
   show(anchor:T.Group,puzzle:Puzzle,work:Work,view:StationView) {
     disposeObjects(this.root);
     this.targets=[];
+    this.props.clear();
+    this.soil.clear();
+    this.plate=undefined;
     anchor.add(this.root);
     if (puzzle.lesson===1) this.laundry(puzzle,work,view);
     else if (puzzle.lesson===2) this.dishes(puzzle,work,view);
@@ -35,8 +45,34 @@ export class Workroom {
     else this.garden(puzzle,work,view);
   }
 
+  gesture(interaction:Interaction):ChoreGesture|undefined {
+    const target=this.targets.find(point=>point.interaction===interaction);
+    if(!target) return;
+    const end=target.mesh.getWorldPosition(new T.Vector3());
+    const action=interaction.kind==='act'?interaction.action:undefined;
+    const verb=action?.verb??interaction.kind;
+    let source:T.Group|undefined;
+    if(action?.verb==='place') source=this.props.get(action.item)??this.plate;
+    if(action?.verb==='water') {
+      source=this.props.get('can');
+      end.copy(this.root.localToWorld(this.soil.get(action.item)!.clone())).y+=.15;
+    }
+    if(!source) return {start:end.clone(),end,verb:action?.target??verb};
+    const held=source.clone();
+    held.traverse(part=>{
+      if(part instanceof T.Mesh) part.geometry=part.geometry.clone();
+    });
+    source.getWorldScale(held.scale);
+    source.getWorldQuaternion(held.quaternion);
+    const start=source.getWorldPosition(new T.Vector3());
+    if(action?.target==='compost'||action?.target==='rack') end.y+=.02;
+    if(target.key.startsWith('seat-')) end.y-=.027;
+    return {start,end,held,verb:action?.target??verb};
+  }
+
   private point(key:string,label:string,interaction:Interaction,x:number,y:number,z:number,w=.145,h=.10,d=.16) {
     const mesh = block(this.root,invisible,w,h,d,x,y,z);
+    mesh.layers.set(1);
     mesh.castShadow=false; mesh.receiveShadow=false;
     this.targets.push({ key,label,mesh,interaction });
     return mesh;
@@ -67,6 +103,7 @@ export class Workroom {
       const lifted=item.id===view.selected;
       const z=.23;
       const piece=garment(this.root,item.icon,item.shade??'#998f83',x,lifted?.084:.013,z);
+      this.props.set(item.id,piece);
       piece.rotation.y=(index%4-1.5)*.09;
       if(lifted) block(this.root,paint('#554a37'),.198,.008,.22,x,.016,z,.005);
       this.point(item.id,'Pick up '+item.label,{kind:'select',item:item.id},x,lifted?.139:.054,z,.23,.072,.23);
@@ -108,6 +145,7 @@ export class Workroom {
     if(!current) return;
     const {stage,cleaned}=work.plates[current.id];
     const dish=plate(this.root,0,.012,.004,.215);
+    this.plate=dish;
     const selectAction=(key:string,label:string,target:string,x:number,y:number,z:number,w:number,h:number,d:number)=>{
       this.action(key,label,{verb:'place',item:current.id,target},x,y,z,w,h,d);
     };
@@ -151,7 +189,7 @@ export class Workroom {
       const x=(index-1.5)*.365;
       things.forEach((item,i)=>{
         const utensilOffset=group==='fork'||group==='knife'?.019*i:0;
-        prop(group,x+utensilOffset,(item.id===view.selected?.069:0)+.017+i*.007,.404);
+        this.props.set(item.id,prop(group,x+utensilOffset,(item.id===view.selected?.069:0)+.017+i*.007,.404));
       });
       this.point(things[0].id,'Take '+title[group],{kind:'select',item:things[0].id},x,.065,.407,.19,.089,.201);
     });
@@ -194,6 +232,7 @@ export class Workroom {
       if(!state.done && !chosen) this.point(spec.id,'Choose '+spec.label,{kind:'select',item:spec.id},x,.14,z,.249,.28,.257);
       if(chosen && !state.checked) this.action('soil','Feel '+spec.label+' soil',{verb:'check',item:spec.id},x,.163,z,.18,.105,.196);
       if(chosen && state.checked) {
+        this.soil.set(spec.id,new T.Vector3(x,.19,z+.04));
         if(spec.need && state.water===spec.need) {
           torus(this.root,water,.11,.010,x,.031,z,true);
           this.action('saucer','Empty the saucer',{verb:'drain',item:spec.id},x,.031,z+.073,.254,.06,.195);
@@ -207,6 +246,6 @@ export class Workroom {
         }
       }
     }
-    waterCan(this.root,.91,.013,.238);
+    this.props.set('can',waterCan(this.root,.91,.013,.238));
   }
 }

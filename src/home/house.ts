@@ -320,7 +320,7 @@ export function buildHouse(scene:T.Scene) {
   block(home,oak,.523,.048,.505,2.26,.568,1.41,.012);
   plant(home,2.29,.598,1.42,.73,2);
   flatLabel(home,'CHECK SOIL BEFORE WATERING',.59,3.50,1.42,4.905).rotation.y=Math.PI;
-  const reading = new T.PointLight('#ffcf9b',16,5);
+  const reading = new T.PointLight('#ffcf9b',3.2,4);
   reading.position.set(5.26,1.35,2.64); home.add(reading);
   round(home,brass,.016,.016,1.31,5.46,.655,2.64,12);
   round(home,brass,.13,.13,.02,5.46,.019,2.64,25);
@@ -340,15 +340,16 @@ export function buildHouse(scene:T.Scene) {
     }
   }
   for (const z of [0,1.6,3.2,4.7]) orb(yard,shrubs,7.25,.52,z,.62,.69,.64);
-  const sky = new T.HemisphereLight('#e0e7f0','#776b57',1.88); scene.add(sky);
-  const sunset = new T.DirectionalLight('#ffe5c4',2.57);
+  const sky = new T.HemisphereLight('#e8ebf2','#87725d',1.48); scene.add(sky);
+  const sunset = new T.DirectionalLight('#ffe1ba',2.12);
   sunset.position.set(-1.5,6,-8);
   sunset.castShadow=true;
-  sunset.shadow.mapSize.set(2048,2048);
+  sunset.shadow.mapSize.set(1024,1024);
+  sunset.shadow.radius=2.5;
   sunset.shadow.camera.left=-8; sunset.shadow.camera.right=8; sunset.shadow.camera.top=8; sunset.shadow.camera.bottom=-8;
   sunset.shadow.normalBias=.022; sunset.shadow.bias=-.00017;
   scene.add(sunset,sunset.target);
-  const fill = new T.DirectionalLight('#e3e5ff',.49);
+  const fill = new T.DirectionalLight('#e3e8ff',.59);
   fill.position.set(2,3,6); scene.add(fill);
   combineArchitecture(home,new Set([floor,postcard]));
 
