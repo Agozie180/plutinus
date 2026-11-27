@@ -105,7 +105,7 @@ async function callIssuer(payload: object) {
 
 export async function startSession(lesson: Lesson, tier: Tier): Promise<Session> {
   const ticket = await callIssuer({ action: 'start', lesson, tier });
-  if (!validTicket(ticket) || ticket.lesson !== lesson || ticket.tier !== tier || !ticket.token) throw new Error('The cabin service sent an invalid chore.');
+  if (!validTicket(ticket) || ticket.lesson !== lesson || ticket.tier !== tier) throw new Error('The cabin service sent an invalid chore.');
   return { ticket, actions: [] };
 }
 

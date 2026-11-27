@@ -22,27 +22,43 @@ export const guides = [
     title: 'Sort the Laundry', summary: 'Read care labels and sort the wash.', actions: 'Choose a garment, then choose a basket.',
     intro: ['Look at the clothes before you wash them. Light and dark colors need different baskets.', 'Check the tags this time, too. Delicates go into their own basket, whatever color they are.'],
     lesson: 'Read care labels before washing. Set delicates aside, then sort the rest into lights and darks.',
+    ready: 'The wash is sorted',
+    family: ['“The snow’s getting heavier. Can you help me sort the clothes before we settle in?”', '“Everyone left their scarves by the door. This load has a few pieces that need extra care.”'],
+    giftNote: ['“I saved this scarf for your first snow. Try it on.”', '“I used the colors we saw in the northern lights.”'],
+    atHome: 'Find the care tag on a shirt you wear. See whether it calls for a cold wash, a gentle cycle, or hand washing.',
     gifts: [['Winter Scarf', 'scarf'], ['Aurora Scarf', 'scarf']] },
   { id: 2 as const, room: 'Kitchen', slug: 'dishes', person: 'Dad', role: 'Dad', tone: 'sky',
     title: 'Wash the Dishes', summary: 'Scrape, scrub, rinse, and dry.', actions: 'Follow each plate from food scraps to the drying rack.',
     intro: ['Let’s clean the plates we used for breakfast.', 'Dinner left a full stack of plates. We’ll get them clean one at a time.'],
     lesson: 'Scrape off leftovers, scrub in warm soapy water, rinse with clean water, then air-dry.',
+    ready: 'Clean plates on the rack',
+    family: ['“I’ll put the kettle on while you tackle the breakfast dishes.”', '“Grandma brought an extra plate. Keep the clean ones on the rack and we can make cocoa when you’re done.”'],
+    giftNote: ['“That mug is yours. It’s just the right size for cocoa.”', '“See the star? I painted it for our next cocoa night.”'],
+    atHome: 'After a meal, help clear a plate and put it in the drying rack after it has been washed and rinsed.',
     gifts: [['Cocoa Mug', 'mug'], ['Starlight Mug', 'mug']] },
   { id: 3 as const, room: 'Dining Room', slug: 'table', person: 'Grandma', role: 'Grandma', tone: 'peach',
     title: 'Set the Table', summary: 'Make a place for everyone.', actions: 'Choose an item, then place it at an empty spot.',
     intro: ['Two guests are coming in from the snow. Set a place for each of them.', 'Three guests are on their way. Remember where each fork, knife, plate, and cup goes.'],
     lesson: 'Center each plate. The fork goes on the left, the knife on the right, and a cup above the knife.',
+    ready: 'A place for everyone',
+    family: ['“A warm table is the first thing I want to see when I come in from the cold.”', '“Three this time. Look around the table before we call everyone in.”'],
+    giftNote: ['“You made room for us. I saved you the first slice.”', '“I brought a whole pie this time. Put it right in the middle.”'],
+    atHome: 'Count the people eating with you and set one place per person. Look from their seat to check the left and right sides.',
     gifts: [['Berry Pie', 'pie'], ['Supper Pie', 'pie']] },
   { id: 4 as const, room: 'Sunroom', slug: 'plants', person: 'Grandpa', role: 'Grandpa', tone: 'mint',
     title: 'Water the Plants', summary: 'Give each plant just what it needs.', actions: 'Check each pot before deciding whether to water it.',
     intro: ['One of these plants may still have damp soil. Feel the soil before you pick up the watering can.', 'The bigger pots need more water. Check the soil and watch for the first drops in each saucer.'],
     lesson: 'Check the soil, water slowly at the base when needed, and empty the saucer after the pot drains.',
+    ready: 'The sunroom is tended',
+    family: ['“These pots can spend all winter here if we look after them.”', '“Some of the little pots dry out faster than the big ones. Feel each one before you water.”'],
+    giftNote: ['“That little sprout can live by your window. I’ll show you how to care for it.”', '“This fern has a new leaf. Come tell me when you spot the next one.”'],
+    atHome: 'Ask which plant you can help care for. Feel the top layer of soil and check the care instructions before watering.',
     gifts: [['Little Sprout', 'sprout'], ['Winter Fern', 'sprout']] },
 ] as const;
 
 export const chapters = [
-  { title: 'First Snow', description: 'Learn the cabin chores with your family.', finish: 'The cabin is ready for the first snowfall.' },
-  { title: 'Family Supper', description: 'Put what you learned to work before everyone arrives.', finish: 'Supper is served. You made it happen.' },
+  { title: 'First Snow', description: 'Get all four rooms ready before the family comes in.', finish: 'The cabin is ready for the first snowfall.' },
+  { title: 'Family Supper', description: 'Get the cabin ready for guests using the skills you learned.', finish: 'Supper is served. You made it happen.' },
 ] as const;
 
 export function isLesson(value: unknown): value is Lesson {
@@ -83,7 +99,7 @@ export function makePuzzle(lesson: Lesson, tier: Tier, seed: number): Puzzle {
     })) };
   }
   if (lesson === 3) {
-    const diners = shuffle(['Lofi', 'Dad', 'Grandma', 'Grandpa']).slice(0, tier ? 3 : 2);
+    const diners = shuffle(['Mom', 'Dad', 'Grandma', 'Grandpa']).slice(0, tier ? 3 : 2);
     const items = diners.flatMap((_, seat) =>
       ['plate', 'fork', 'knife', 'cup'].map((group) => ({
         id: group + '-' + seat, label: group.charAt(0).toUpperCase() + group.slice(1), group, icon: group,

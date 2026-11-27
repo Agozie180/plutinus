@@ -6,7 +6,7 @@ import random
 import re
 
 import aggdraw
-from PIL import Image, ImageDraw
+from PIL import Image, ImageColor, ImageDraw
 
 
 ART = Path(__file__).resolve().parents[1] / "public" / "art"
@@ -383,23 +383,29 @@ def piece(name, fill="#a7b8eb"):
     return c
 
 
-def window(c, x, y, accent):
+def window(c, x, y, accent, lit=False):
     c.round(x, y, 48, 41, 4, "#5c527b", "#3c365c", 1.5)
-    c.round(x + 3, y + 3, 42, 35, 2, "#8aa7d3")
+    c.round(x + 3, y + 3, 42, 35, 2, "#8aa7d3" if not lit else "#b0aad6")
     c.path(f"M{x + 4} {y + 32} L{x + 21} {y + 19} L{x + 32} {y + 28} L{x + 44} {y + 21} L{x + 44} {y + 38} L{x + 4} {y + 38} Z", "#d5e5f6")
     c.line([(x + 24, y + 3), (x + 24, y + 38)], "#5b5984", 2)
     c.line([(x + 3, y + 22), (x + 45, y + 22)], "#5b5984", 2)
     c.line([(x - 3, y + 42), (x + 51, y + 42)], accent, 4)
+    for dx, dy in ((10, 8), (17, 17), (31, 11), (38, 6)):
+        c.ellipse(x + dx, y + dy, 2, 2, "#e8f1f9")
 
 
-def painted_room(slug):
+def painted_room(slug, ready=False):
     wall, soft, accent = PALETTES[slug]
+    if ready:
+        warm = ImageColor.getrgb("#ffd5a2")
+        wall = tuple(round(old * .66 + new * .34) for old, new in zip(ImageColor.getrgb(wall), warm))
+        soft = tuple(round(old * .76 + new * .24) for old, new in zip(ImageColor.getrgb(soft), warm))
     c = Canvas(336, 172, "#534976")
     c.path("M6 9 L330 9 L330 105 L6 105 Z", wall)
     c.path("M6 9 L28 22 L28 100 L6 113 Z M330 9 L308 22 L308 100 L330 113 Z", accent)
     for y in range(30, 99, 10):
         c.line([(28, y), (308, y)], soft, 1.3)
-    c.path("M6 113 L28 99 L308 99 L330 113 L330 164 L6 164 Z", "#b98585", "#675272", 2)
+    c.path("M6 113 L28 99 L308 99 L330 113 L330 164 L6 164 Z", "#c89582" if ready else "#b98585", "#675272", 2)
     for y in (117, 132, 147, 161):
         c.line([(8, y), (328, y)], "#9f727f", 1.6)
     for x in (56, 108, 162, 223, 280):
@@ -407,7 +413,7 @@ def painted_room(slug):
     c.round(90, 128, 141, 29, 8, soft, accent, 2)
     c.round(98, 133, 125, 19, 6, accent)
     c.sparkle(160, 143, 6, wall)
-    window(c, 118, 24, "#7c5f7c")
+    window(c, 118, 24, "#7c5f7c", ready)
     c.round(188, 35, 73, 7, 2, "#845d79", "#5c496e", 1.6)
     c.round(213, 24, 10, 12, 2, "#d3adca", "#7b6385", 1.2)
     c.round(228, 20, 9, 16, 2, "#a8c5de", "#7b6385", 1.2)
@@ -416,8 +422,17 @@ def painted_room(slug):
         c.line([(61, 65), (103, 65)], "#8783ad", 1.6)
         c.ellipse(82, 85, 30, 30, "#a7c6e5", "#5f6290", 3)
         c.ellipse(83, 85, 20, 19, "#77a6cf", "#5f6290", 1.5)
-        c.paste(piece("basket"), 206, 80)
-        c.paste(piece("shirt", "#e5afc7"), 221, 66)
+        if ready:
+            c.round(194, 85, 88, 32, 4, "#b77678", INK, 2)
+            for x, color in ((200, "#f8ddbc"), (243, "#888fc6")):
+                c.round(x, 71, 31, 9, 3, color, "#635679", 1.5)
+                c.round(x + 2, 64, 28, 8, 3, "#b9d6ea", "#635679", 1.3)
+                c.round(x - 1, 58, 29, 7, 3, "#e5afc7", "#635679", 1.3)
+            c.sparkle(274, 57, 8, "#fff4d7")
+        else:
+            c.paste(piece("basket"), 204, 80)
+            c.paste(piece("shirt", "#e5afc7"), 219, 66)
+            c.paste(piece("socks", "#8273b5"), 255, 104)
     elif slug == "dishes":
         c.round(152, 73, 130, 40, 4, "#7898b9", INK, 2)
         c.round(145, 69, 143, 10, 4, "#b2cce2", INK, 2)
@@ -425,15 +440,33 @@ def painted_room(slug):
         c.path("M211 72 L211 59 C211 51 225 51 225 59 L225 63", None, "#5e6c90", 3)
         c.line([(176, 80), (176, 112)], "#5d7195", 1.7)
         c.line([(250, 80), (250, 112)], "#5d7195", 1.7)
-        c.paste(piece("plate"), 246, 47)
+        if ready:
+            c.round(232, 77, 62, 11, 3, "#bb8b83", "#6a5378", 1.4)
+            for x in (243, 254, 265, 276):
+                c.ellipse(x, 68, 17, 25, "#fff3df", "#6d80a7", 1.7)
+            c.line([(236, 78), (291, 78)], "#905d76", 2.3)
+            c.sparkle(283, 47, 7, "#fff4d7")
+        else:
+            c.paste(piece("plate"), 246, 47)
+            c.ellipse(272, 73, 11, 4, "#b97b70", "#895e70", 1.1)
+            c.ellipse(266, 68, 6, 4, "#b97b70", "#895e70", 1.1)
     elif slug == "table":
         c.round(75, 89, 170, 39, 9, "#bc7770", INK, 2)
         for x in (87, 226):
             c.round(x, 122, 9, 18, 2, "#a9676f", INK, 1.3)
         c.round(78, 87, 165, 20, 9, "#e7ac91", INK, 1.7)
-        c.ellipse(119, 95, 33, 10, "#fff2d7", "#b9898b", 1.6)
-        c.ellipse(194, 95, 33, 10, "#fff2d7", "#b9898b", 1.6)
-        c.paste(piece("cup"), 151, 58)
+        c.round(141, 89, 42, 14, 3, "#b57992", "#9c647e", 1.3)
+        if ready:
+            for x in (106, 207):
+                c.ellipse(x, 95, 29, 11, "#fff2d7", "#b9898b", 1.6)
+                c.line([(x - 19, 91), (x - 17, 98)], "#66618c", 2)
+                c.line([(x + 18, 91), (x + 19, 98)], "#66618c", 2)
+            c.ellipse(163, 95, 34, 12, "#e3ab72", "#925d77", 1.6)
+            c.line([(155, 92), (162, 97)], "#925d77", 1.5)
+            c.line([(166, 92), (172, 96)], "#925d77", 1.5)
+            c.sparkle(177, 74, 7, "#fffcdf")
+        else:
+            c.paste(piece("cup"), 201, 63)
     else:
         c.round(185, 82, 112, 9, 4, "#b68180", "#645477", 1.7)
         c.round(193, 91, 8, 28, 2, "#b68180", "#645477", 1.3)
@@ -441,7 +474,19 @@ def painted_room(slug):
         for i, x in enumerate((184, 220, 254)):
             c.paste(piece("plant"), x, 40 + 2 * i)
         c.paste(piece("plant"), 62, 72)
-    c.save("room-" + slug + ".webp")
+        if ready:
+            for x in (209, 245, 279, 86):
+                c.ellipse(x, 84 if x > 100 else 117, 27, 5, "#8ab6cc", "#517a95", 1.2)
+            c.sparkle(226, 48, 7, "#fff4d7")
+            c.sparkle(289, 58, 5, "#fff4d7")
+        else:
+            c.ellipse(208, 86, 25, 5, "#bb8f84")
+            c.ellipse(245, 86, 25, 5, "#bb8f84")
+    if ready:
+        c.ellipse(293, 43, 27, 27, "#f6daa0")
+        c.round(290, 39, 6, 10, 2, "#fff8d2", "#795d79", 1.2)
+        c.sparkle(293, 36, 4, "#fff9e1")
+    c.save("room-" + slug + ("-ready" if ready else "") + ".webp")
 
 
 def campaign_art():
@@ -454,6 +499,7 @@ def campaign_art():
         piece(name).save("piece-" + name + ".webp")
     for slug in PALETTES:
         painted_room(slug)
+        painted_room(slug, ready=True)
     for suffix, color in [("", "#69ccba"), ("-winter", "#a8a3e7"), ("-aurora", "#eb9fbe")]:
         yeti(color).save("yeti" + suffix + ".webp", .5)
 

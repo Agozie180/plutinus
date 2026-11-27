@@ -7,6 +7,7 @@ import { chapters, guides, isLesson, isTier, makePuzzle, playAction, replay, typ
 import { cabin, collection } from './scene.ts';
 import { workshop, type WorkshopView } from './workshop.ts';
 import { cue } from './sound.ts';
+import { installGestures } from './gestures.ts';
 import { icon } from './icons.ts';
 import { deployment } from './deployment.ts';
 
@@ -118,6 +119,8 @@ async function begin(lesson: Lesson, offline = false) {
   if (waiting || active) return;
   roomError = '';
   const tier = campaign.tier;
+  previous = campaign.room;
+  campaign.room = lesson;
   const draft = campaign.drafts.find(({ ticket }) => ticket.lesson === lesson && ticket.tier === tier);
   waiting = true;
   render();
@@ -146,13 +149,14 @@ function reward(gift: Gift, chapterDone: boolean) {
   const [title, image] = guide.gifts[tier];
   story.innerHTML = `<div class="reward tone-${guide.tone}">
     <button class="close-dialog" data-close-story type="button" aria-label="Close gift">${icon('close')}</button>
-    <div class="reward-art special-${tier}"><img src="/art/${image}${tier ? '-supper' : ''}.webp" width="300" height="228" alt=""></div>
-    <div class="dialog-body"><div class="reward-label">${icon('sparkle', 17)} CHORE COMPLETE</div>
-      <h2 id="dialog-title" tabindex="-1">${title}</h2><p>${guide.person} gave you a gift.</p>
-      <blockquote>${guide.lesson}</blockquote>
+    <div class="reward-art special-${tier}"><span class="gift-glow" aria-hidden="true">${icon('sparkle', 42)}</span><img src="/art/${image}${tier ? '-supper' : ''}.webp" width="300" height="228" alt=""></div>
+    <div class="dialog-body"><div class="reward-label">${icon('sparkle', 17)} ${guide.room.toUpperCase()} READY</div>
+      <h2 id="dialog-title" tabindex="-1">${title}</h2><p>A keepsake from ${guide.person}</p>
+      <blockquote>${guide.giftNote[tier]}</blockquote>
+      <p class="reward-lesson">${guide.lesson}</p>
       <div class="reward-actions">
         ${chapterDone ? '<button class="button dark" type="button" data-ending>Watch chapter ending ' + icon('arrow', 16) + '</button>' : '<button class="button dark" type="button" data-close-story>Back to cabin ' + icon('arrow', 17) + '</button>'}
-        <a href="#gifts" data-go="gifts" class="text-link">Gift Room ${icon('gift', 16)}</a>
+        ${lesson === 1 ? '<button type="button" class="text-link" data-reward-equip="' + gift.ticket.id + '">Wear scarf</button>' : '<a href="#gifts" data-go="gifts" class="text-link">Gift Room ' + icon('gift', 16) + '</a>'}
       </div></div></div>`;
   story.showModal();
   story.querySelector<HTMLElement>('h2')?.focus();
@@ -324,7 +328,7 @@ document.addEventListener('click', (event) => {
     render();
     main.querySelector<HTMLElement>('[data-piece="' + data.piece + '"]')?.focus({ preventScroll: true });
   } else if (data.care) {
-    view.checkedTag = data.care;
+    view.checkedTag = view.checkedTag === data.care ? '' : data.care;
     render();
     main.querySelector<HTMLElement>('[data-care]')?.focus({ preventScroll: true });
   } else if (data.drop) perform({ verb: 'place', item: view.selected, target: data.drop }, target);
@@ -337,6 +341,14 @@ document.addEventListener('click', (event) => {
   } else if (data.equip) {
     campaign.equipped = campaign.equipped === data.equip ? undefined : data.equip;
     cue(campaign.sound, 'move'); save(); render(); announce(campaign.equipped ? 'Scarf equipped.' : 'Scarf removed.');
+  } else if (data.rewardEquip) {
+    campaign.equipped = data.rewardEquip;
+    save();
+    render();
+    target.textContent = 'Scarf equipped';
+    target.setAttribute('disabled', '');
+    announce('Scarf equipped.');
+    cue(campaign.sound, 'success');
   } else if (data.wallet !== undefined) void openWallet();
   else if (data.closeWallet !== undefined) walletDialog.close();
   else if (data.claim) void claim(data.claim);
@@ -360,16 +372,21 @@ main.addEventListener('drop', (event) => {
   const target = (event.target as Element).closest<HTMLElement>('[data-drop]:not(:disabled)')?.dataset.drop;
   if (target && event.dataTransfer) { event.preventDefault(); perform({ verb: 'place', item: event.dataTransfer.getData('text/plain'), target }); }
 });
-main.addEventListener('pointermove', (event) => {
-  if (event.pointerType !== 'mouse' || !(event.buttons & 1)) return;
-  const spot = (event.target as Element).closest<HTMLElement>('[data-verb="scrub"]');
-  if (spot?.dataset.item) perform({ verb: 'scrub', item: spot.dataset.item, target: spot.dataset.target }, undefined, true);
-});
+installGestures(
+  main,
+  (item, target) => perform({ verb: 'place', item, target }),
+  (item, target) => perform({ verb: 'scrub', item, target }, undefined, true),
+);
 
 document.addEventListener('keydown', (event) => {
   if (route !== 'cabin' || active || story.open || walletDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
   const index = campaign.room - 1;
   const key = event.key;
+  if (key.toLowerCase() === 'e' && !event.repeat) {
+    event.preventDefault();
+    void begin(campaign.room);
+    return;
+  }
   const next = key === 'ArrowLeft' && index % 2 ? index - 1 : key === 'ArrowRight' && !(index % 2) ? index + 1
     : key === 'ArrowUp' && index > 1 ? index - 2 : key === 'ArrowDown' && index < 2 ? index + 2 : index;
   if (next !== index && isLesson(next + 1)) { event.preventDefault(); travel((next + 1) as Lesson); }
