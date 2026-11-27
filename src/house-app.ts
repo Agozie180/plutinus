@@ -43,15 +43,16 @@ main.innerHTML=`
     </header>
     <section class="entry" id="intro" aria-labelledby="intro-title">
       <div class="entry-inner">
-        <p class="entry-kicker">A FIRST-PERSON HOUSEHOLD GAME</p>
+        <p class="entry-kicker">A FAMILY HOUSEHOLD GAME</p>
         <h1 id="intro-title">Before<br>Dinner<span>.</span></h1>
-        <p class="entry-lead">You’re Eli. Dinner’s at six, and four jobs are waiting around the house.</p>
+        <p class="entry-lead">Play as Eli, the family’s son. Your parents and grandparents need a hand before dinner.</p>
         <button class="action-primary" type="button" data-start>Enter the house ${icon('arrow',19)}</button>
         <p class="intro-inputs"><span class="keys">W A S D</span> or tap the floor to move <b>·</b> Drag to look</p>
       </div>
     </section>
     <aside class="notebook" id="journal" aria-label="Household notebook" hidden></aside>
     <section class="work-hud" id="work" aria-live="polite" hidden></section>
+    <section class="family-conversation" id="conversation" aria-labelledby="conversation-heading" hidden></section>
     <div class="floor-tip" id="floor-tip" hidden></div>
     <div class="touch-walk" id="touch-walk" aria-label="Walk controls" hidden>
       <button type="button" data-move="w" aria-label="Walk forward">↑</button>
@@ -68,6 +69,7 @@ const pins=main.querySelector<HTMLElement>('#pins')!;
 const intro=main.querySelector<HTMLElement>('#intro')!;
 const journal=main.querySelector<HTMLElement>('#journal')!;
 const work=main.querySelector<HTMLElement>('#work')!;
+const conversation=main.querySelector<HTMLElement>('#conversation')!;
 const floorTip=main.querySelector<HTMLElement>('#floor-tip')!;
 const walkPad=main.querySelector<HTMLElement>('#touch-walk')!;
 const prompt=main.querySelector<HTMLElement>('#object-prompt')!;
@@ -83,8 +85,8 @@ let floorTimer=0, claiming='';
 let experience:HouseExperience|undefined;
 let wallet:typeof import('./wallet-v2.ts')|undefined;
 let walletLoading:Promise<typeof import('./wallet-v2.ts')>|undefined;
-let sheet:'reward'|'postcard'|'gifts'|'wallet'|'ending'|undefined;
-let selectedReward:Gift|undefined;
+let sheet:'postcard'|'gifts'|'wallet'|'ending'|undefined;
+let talking:Lesson|undefined;
 const points=new Map<string,HTMLButtonElement>();
 
 function safe(value:string) {
@@ -130,7 +132,7 @@ function refresh() {
   const button=main.querySelector<HTMLButtonElement>('[data-sound]')!;
   button.setAttribute('aria-pressed',String(local.sound));
   button.innerHTML=icon(local.sound?'sound':'mute',18);
-  walkPad.hidden=!started||!!active;
+  walkPad.hidden=!started||!!active||!conversation.hidden;
   document.body.classList.toggle('doing-chore',!!active);
 }
 
@@ -168,7 +170,7 @@ function start() {
   experience.start();
   document.body.classList.add('inside-house');
   const next=stations.find(({id})=>!complete(id));
-  flash(next?'Open the notebook to find your first chore.':'The house is ready. Open the notebook to revisit a room.');
+  flash(next?'Walk up to a family member or pick a room in the notebook.':'The house is ready. Visit your family to revisit a chore.');
   canvas.focus();
   refresh();
 }
@@ -201,9 +203,37 @@ function stage() {
   refresh();
 }
 
+function talk(lesson:Lesson) {
+  if(!experience||loading||active) return;
+  talking=lesson;
+  journal.hidden=true;
+  floorTip.hidden=true;
+  experience.meet(lesson);
+  const saved=local.drafts.some(({ticket})=>ticket.lesson===lesson&&ticket.tier===local.tier);
+  conversation.hidden=false;
+  conversation.innerHTML=`<div><p class="tiny-label">${names[lesson-1]} · ${stations[lesson-1].room}</p>
+    <h2 id="conversation-heading" tabindex="-1">${stations[lesson-1].task}</h2>
+    <p>${notes[lesson-1][local.tier]}</p></div>
+    <div class="conversation-actions"><button class="action-primary" type="button" data-accept="${lesson}">${saved?'Resume chore':'I’ll help'} ${icon('arrow',17)}</button>
+    <button class="light-button" type="button" data-end-conversation>Later</button></div>`;
+  conversation.querySelector<HTMLElement>('h2')?.focus({preventScroll:true});
+  refresh();
+}
+
+function closeConversation() {
+  if(conversation.hidden) return;
+  talking=undefined;
+  conversation.hidden=true;
+  experience?.close();
+  refresh();
+  canvas.focus({preventScroll:true});
+}
+
 async function begin(lesson:Lesson,offline=false) {
   if(!experience||loading||active) return;
   loading=true;
+  talking=undefined;
+  conversation.hidden=true;
   ticketProblem=undefined;
   journal.hidden=true;
   flash('Getting the '+stations[lesson-1].room.toLowerCase()+' ready…',true);
@@ -220,6 +250,7 @@ async function begin(lesson:Lesson,offline=false) {
     save();
     stage();
   } catch {
+    experience.close();
     ticketProblem=lesson;
     flash('The round could not open. Use the notebook to try again.',true);
     journal.hidden=false;
@@ -281,9 +312,8 @@ function use(interaction:Interaction) {
     local.drafts=local.drafts.filter(({ticket})=>ticket.id!==gift.ticket.id);
     save();
     leave();
-    selectedReward=gift;
     cue(local.sound,'finish');
-    show('reward');
+    handover(gift);
     return;
   }
   if(puzzle.lesson===1||puzzle.lesson===3||puzzle.lesson===2&&action.target==='rack'||
@@ -291,6 +321,22 @@ function use(interaction:Interaction) {
   save();
   cue(local.sound,'success');
   stage();
+}
+
+function handover(gift:Gift) {
+  const {lesson,tier}=gift.ticket;
+  experience?.meet(lesson,true);
+  talking=undefined;
+  conversation.hidden=false;
+  const dayReady=chapterCount(local,tier)===4;
+  conversation.innerHTML=`<div><p class="tiny-label">${names[lesson-1]} · ${stations[lesson-1].room} ready</p>
+    <h2 id="conversation-heading" tabindex="-1">${guides[lesson-1].gifts[tier][0]}</h2>
+    <p>“${giftDialogue[lesson-1]}”</p></div>
+    <div class="conversation-actions"><button class="action-primary" type="button" ${dayReady?'data-ending':'data-end-conversation'}>${dayReady?'Sit down for dinner':'Back to the house'} ${icon('arrow',17)}</button>
+    <button class="light-button" type="button" data-gifts>Family gifts</button></div>`;
+  conversation.querySelector<HTMLElement>('h2')?.focus({preventScroll:true});
+  announce(names[lesson-1]+' gives Eli a '+guides[lesson-1].gifts[tier][0]+'.');
+  refresh();
 }
 
 function header(title:string,tag='PLUTINUS') {
@@ -302,14 +348,7 @@ function show(panel:NonNullable<typeof sheet>) {
   if(panel==='postcard') dialog.innerHTML=`<section class="sheet postcard">${header('A note from Lofi','THE FRIDGE POSTCARD')}
     <p>“Eli, thanks for letting me drop by. I left a parcel for you with your mom. Good luck getting the house ready for dinner.”</p>
     <p class="signed">— Lofi</p><button class="action-primary" type="button" data-dismiss>Put the postcard back</button></section>`;
-  else if(panel==='reward'&&selectedReward) {
-    const {lesson,tier}=selectedReward.ticket;
-    dialog.innerHTML=`<section class="sheet">${header(guides[lesson-1].gifts[tier][0],stations[lesson-1].room.toUpperCase()+' READY')}
-      <p>${names[lesson-1]} gives you a keepsake.</p><blockquote>“${giftDialogue[lesson-1]}”</blockquote>
-      <p class="sheet-tip">${guides[lesson-1].atHome}</p>
-      <div class="sheet-buttons"><button class="action-primary" type="button" ${chapterCount(local,tier)===4?'data-ending':'data-dismiss'}>${chapterCount(local,tier)===4?'Sit down for dinner':'Back to the house'} ${icon('arrow',17)}</button>
-        <button class="light-button" type="button" data-gifts>Family gifts</button></div></section>`;
-  } else if(panel==='ending') dialog.innerHTML=`<section class="sheet">${header('Dinner’s ready',chapters[local.tier].toUpperCase())}
+  else if(panel==='ending') dialog.innerHTML=`<section class="sheet">${header('Dinner’s ready',chapters[local.tier].toUpperCase())}
     <p>${local.tier?'There’s a clean plate and a place for everyone. The family pulls up their chairs.':'Mom calls everyone to the table. The chores you finished made time for the family to eat together.'}</p>
     <div class="sheet-buttons"><button class="action-primary" type="button" ${local.tier?'data-dismiss':'data-next="1"'}>${local.tier?'Back to the house':'Play Sunday Dinner'} ${icon('arrow',17)}</button>
     <button class="light-button" type="button" data-gifts>Family gifts</button></div></section>`;
@@ -369,7 +408,7 @@ async function claim(id:string) {
 }
 
 try {
-  experience=new HouseExperience(canvas,{enter:(id)=>void begin(id),postcard:()=>show('postcard'),use,frame:drawPoints,toast:flash});
+  experience=new HouseExperience(canvas,{enter:talk,postcard:()=>show('postcard'),use,frame:drawPoints,toast:flash});
   refresh();
 } catch (error) {
   console.error('The house renderer could not start.',error);
@@ -386,6 +425,7 @@ document.addEventListener('click',(event)=>{
   else if(data.sound!==undefined) { local.sound=!local.sound; save(); refresh(); cue(local.sound,'move'); }
   else if(data.journal!==undefined) {
     if(!started) return;
+    closeConversation();
     journal.hidden=!journal.hidden;
     refresh();
   } else if(data.walk&&isLesson(Number(data.walk))) {
@@ -393,10 +433,12 @@ document.addEventListener('click',(event)=>{
     if(active) leave();
     experience?.go(Number(data.walk) as Lesson,true);
   } else if(data.offline!==undefined&&ticketProblem) void begin(ticketProblem,true);
+  else if(data.accept&&isLesson(Number(data.accept))) void begin(Number(data.accept) as Lesson);
+  else if(data.endConversation!==undefined) closeConversation();
   else if(data.point) experience?.use(data.point);
   else if(data.leave!==undefined) leave();
   else if(data.dismiss!==undefined) dialog.close();
-  else if(data.gifts!==undefined) { gifted=''; show('gifts'); }
+  else if(data.gifts!==undefined) { closeConversation(); gifted=''; show('gifts'); }
   else if(data.wallet!==undefined) void openWallet();
   else if(data.claim) void claim(data.claim);
   else if(data.connect!==undefined) {
@@ -405,7 +447,7 @@ document.addEventListener('click',(event)=>{
       gifted='The wallet did not connect.'; show('wallet');
     });
   } else if(data.disconnect!==undefined) void wallet?.kit.disconnectWallet().then(()=>{ if(sheet==='wallet') show('wallet'); });
-  else if(data.ending!==undefined) show('ending');
+  else if(data.ending!==undefined) { closeConversation(); show('ending'); }
   else if(data.next!==undefined) {
     const next=Number(data.next) as Tier;
     if(next===1&&!unlocked()) return;
@@ -417,6 +459,12 @@ document.addEventListener('click',(event)=>{
     refresh();
     flash(next?'Sunday Dinner is underway.':'First day.');
   }
+});
+
+document.addEventListener('keydown',(event)=>{
+  if(dialog.open||conversation.hidden||event.repeat) return;
+  if(event.key==='Escape') closeConversation();
+  else if(event.key.toLowerCase()==='e'&&talking) { event.preventDefault(); void begin(talking); }
 });
 
 walkPad.addEventListener('pointerdown',(event)=>{

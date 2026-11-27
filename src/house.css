@@ -120,6 +120,19 @@ body:not(.inside-house) .hud-tools { visibility: hidden; }
 .work-status { display: grid; align-content: center; grid-template-columns: auto 1fr; gap: 6px; flex: 1; font-size: .74rem; line-height: 1.29; }
 .work-status span:first-child { color: #f3d49e; font-weight: 880; white-space: nowrap; }
 .work-status.mistake { background: #574637e6; border-color: #d9ad7e85; }
+.family-conversation {
+  position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 4;
+  display: flex; align-items: end; justify-content: space-between; gap: 15px;
+  width: min(685px,calc(100% - 34px)); padding: 12px 14px;
+  border: 1px solid #ddd0aa70; border-radius: 9px; background: #29291fea;
+  box-shadow: 0 7px 25px #251d1456; color: #f5eedf;
+}
+.family-conversation h2 { margin: 3px 0 4px; font-size: 1.34rem; line-height: 1.04; letter-spacing: -.04em; }
+.family-conversation h2:focus { outline: none; }
+.family-conversation p:not(.tiny-label) { font-size: .82rem; line-height: 1.4; color: #e6d6bc; }
+.conversation-actions { flex: 0 0 auto; display: flex; justify-content: end; align-items: center; flex-wrap: wrap; gap: 5px; }
+.conversation-actions .action-primary { min-height: 34px; padding: 6px 8px; }
+.interface:has(.family-conversation:not([hidden])) .camera-lock { display: none; }
 .touch-walk { display: none; }
 
 dialog { max-width: min(440px,calc(100% - 24px)); width: 100%; max-height: 86dvh; padding: 0; color: #f5e9d4; background: #383526; border: 1px solid #cdbb957d; border-radius: 12px; box-shadow: 0 15px 75px #181911cc; }
@@ -159,6 +172,9 @@ dialog::backdrop { background: #22221881; backdrop-filter: blur(2px); }
   .work-instruction, .work-status { padding: 5px 7px; }
   .work-instruction p, .work-status { font-size: .71rem; }
   .work-instruction small { font-size: .65rem; }
+  .family-conversation { bottom: 7px; width: calc(100% - 14px); flex-direction: column; align-items: stretch; gap: 7px; padding: 8px 9px; }
+  .family-conversation h2 { font-size: 1.15rem; }
+  .family-conversation p:not(.tiny-label) { font-size: .73rem; }
   .floor-tip { width: max-content; max-width: calc(100% - 16px); bottom: 8px; font-size: .71rem; }
 }
 

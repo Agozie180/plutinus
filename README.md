@@ -1,8 +1,8 @@
 # Plutinus · Before Dinner
 
-Walk through an original 3D family house as Eli, a boy helping get dinner ready. Pick up clothes in the utility room, wash plates at the kitchen sink, set the dining table, and tend the plants by the sunroom windows. The objects stay where you put them, so you can walk back and see what changed.
+Explore an original 3D family house as Eli, the playable son. Walk up to Mom, Dad, Grandma, or Grandpa. They are in their rooms and ask Eli directly for help. Sort clothes in the utility room, wash plates at the kitchen sink, set the dining table, and tend the plants by the sunroom windows. Walk back to see what changed.
 
-Lofi appears on a postcard he left on the fridge. Eli’s mom, dad, and grandparents give him the chores and their keepsakes through notes and dialogue.
+The family members hand their keepsakes to Eli after each chore. Lofi appears on a postcard he left on the fridge.
 
 ## Play locally
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the printed localhost URL. Use **WASD** or the arrow keys to walk, drag to look around, and click the floor to walk to a visible spot. Use **E** near a station or select the room in **Notebook** to walk there. On a touch screen, tap the floor or use the movement buttons, then drag to look. At a work surface, click or tap the objects, or use **Tab** and **Enter** on their interaction markers. Swipe or tap across dirt to scrub a dish.
+Open the printed localhost URL. Use **WASD** or the arrow keys to walk Eli, drag to look around, and click the floor to walk to a visible spot. Click a relative or press **E** near one to talk. Select a room in **Notebook** for a guided walk to that family member. At a work surface, click or tap objects, or use **Tab** and **Enter** on their markers. Swipe or tap across dirt to scrub a dish. On touch screens, the movement buttons also walk Eli.
 
 **Save & leave** keeps a chore in progress. The notebook lists the family’s requests and opens the Gift Room. Finishing the four jobs unlocks **Sunday Dinner**, with larger loads and more places to set.
 
