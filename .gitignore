@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.local/
+.vite/
+.env*
+chain/build/
+__pycache__/
+*.pyc
+.vercel
+.env*

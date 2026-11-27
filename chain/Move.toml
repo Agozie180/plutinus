@@ -1,0 +1,3 @@
+[package]
+name = "plutinus"
+edition = "2024"
