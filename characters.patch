@@ -1,0 +1,90 @@
+diff --git a/src/home/avatars.ts b/src/home/avatars.ts
+index c940b98..7bed1ef 100644
+--- a/src/home/avatars.ts
++++ b/src/home/avatars.ts
+@@ -80,6 +80,33 @@ function detailMap(skin: boolean) {
+   return map;
+ }
+ 
++let strands: T.DataTexture | undefined;
++function strandMap() {
++  if (strands) return strands;
++  const w = 64, h = 4;
++  const height = Array.from({ length: w }, (_, x) => Math.sin(x * 2.1) * .5 + Math.sin(x * 5.3 + 1.7) * .35 + Math.sin(x * 11.7) * .15);
++  const data = new Uint8Array(w * h * 4);
++  for (let y = 0; y < h; y++) {
++    for (let x = 0; x < w; x++) {
++      const i = (y * w + x) * 4;
++      const slope = (height[(x + 1) % w] - height[(x + w - 1) % w]) * .9;
++      const length = Math.hypot(slope, 1);
++      data[i] = 128 + (-slope / length) * 127;
++      data[i + 1] = 128;
++      data[i + 2] = 128 + (1 / length) * 127;
++      data[i + 3] = 255;
++    }
++  }
++  strands = new T.DataTexture(data, w, h);
++  strands.wrapS = strands.wrapT = T.RepeatWrapping;
++  strands.repeat.set(26, 1);
++  strands.magFilter = T.LinearFilter;
++  strands.minFilter = T.LinearMipmapLinearFilter;
++  strands.generateMipmaps = true;
++  strands.needsUpdate = true;
++  return strands;
++}
++
+ function surface(source: T.Material, meshName: string) {
+   const label = (source.name + ' ' + meshName).toLowerCase();
+   if (!(source instanceof T.MeshStandardMaterial)) return source;
+@@ -92,7 +119,25 @@ function surface(source: T.Material, meshName: string) {
+       cards.depthWrite = true;
+       cards.side = T.DoubleSide;
+     }
+-    return cards;
++    const hair = new T.MeshPhysicalMaterial();
++    T.MeshStandardMaterial.prototype.copy.call(hair, cards);
++    hair.defines = { STANDARD: '', PHYSICAL: '' };
++    hair.roughness = .6;
++    hair.sheen = .7;
++    hair.sheenRoughness = .45;
++    hair.sheenColor.set('#8a7766');
++    hair.envMapIntensity = .8;
++    hair.normalMap ??= strandMap();
++    hair.normalScale.set(.22, .22);
++    return hair;
++  }
++  if (/eye/.test(label)) {
++    // Keep the sclera from clipping into bloom so the iris and pupil stay readable.
++    const eye = source.clone();
++    eye.color.multiplyScalar(.78);
++    eye.roughness = .38;
++    eye.envMapIntensity = .25;
++    return eye;
+   }
+   if (!/eye|teeth|tongue|outfit|cloth|shirt|fabric/.test(label) &&
+       /skin|head|face|body|hand|ear/.test(label)) {
+@@ -102,6 +147,11 @@ function surface(source: T.Material, meshName: string) {
+     skin.roughness = .55;
+     skin.metalness = 0;
+     skin.metalnessMap = null;
++    skin.sheen = .4;
++    skin.sheenRoughness = .6;
++    skin.sheenColor.set('#d98b73');
++    skin.specularIntensity = .6;
++    skin.envMapIntensity = .85;
+     skin.clearcoat = .11;
+     skin.clearcoatRoughness = .53;
+     skin.normalMap ??= detailMap(true);
+diff --git a/src/home/rendering.ts b/src/home/rendering.ts
+index a137ff6..4623c3a 100644
+--- a/src/home/rendering.ts
++++ b/src/home/rendering.ts
+@@ -11,7 +11,7 @@ export function houseEffects(renderer: T.WebGLRenderer, scene: T.Scene, camera:
+   ssao.kernelRadius = 4;
+   ssao.minDistance = .004;
+   ssao.maxDistance = .064;
+-  const bloom = new UnrealBloomPass(new T.Vector2(1, 1), .11, .32, 1.18);
++  const bloom = new UnrealBloomPass(new T.Vector2(1, 1), .11, .32, 1.55);
+   composer.addPass(new RenderPass(scene, camera));
+   composer.addPass(ssao);
+   composer.addPass(bloom);
