@@ -11,7 +11,7 @@ export function houseEffects(renderer: T.WebGLRenderer, scene: T.Scene, camera: 
   ssao.kernelRadius = 4;
   ssao.minDistance = .004;
   ssao.maxDistance = .064;
-  const bloom = new UnrealBloomPass(new T.Vector2(1, 1), .11, .32, 1.18);
+  const bloom = new UnrealBloomPass(new T.Vector2(1, 1), .11, .32, 1.55);
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(ssao);
   composer.addPass(bloom);
