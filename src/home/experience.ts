@@ -21,8 +21,8 @@ type Callbacks = {
 };
 const bootPosition = new T.Vector3(-.39,1.54,.34);
 const bootLook = new T.Vector3(2.15,1.16,-3.98);
-const introPosition = new T.Vector3(-3.76,1.50,1.23);
-const introLook = new T.Vector3(-3.59,1.15,3.08);
+const introPosition = new T.Vector3(-3.51,1.38,1.01);
+const introLook = new T.Vector3(-3.62,1.06,3.36);
 const fov=55;
 const moveKeys=new Set(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown']);
 const Y=new T.Vector3(0,1,0);
@@ -81,25 +81,26 @@ export class HouseExperience {
     const gl=this.renderer.getContext();
     const detail=gl.getExtension('WEBGL_debug_renderer_info');
     this.software=!!detail && /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(detail.UNMASKED_RENDERER_WEBGL)));
-    this.renderer.setPixelRatio(this.software?.64:Math.min(window.devicePixelRatio,1.25));
+    this.renderer.setPixelRatio(this.software ? .9 : Math.min(window.devicePixelRatio,1.5));
     this.renderer.outputColorSpace=T.SRGBColorSpace;
-    this.renderer.toneMapping=T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure=1.04;
+    this.renderer.toneMapping=T.AgXToneMapping;
+    this.renderer.toneMappingExposure=1.05;
     this.renderer.shadowMap.enabled=!this.software;
     this.renderer.shadowMap.type=T.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate=false;
     this.renderer.shadowMap.needsUpdate=true;
     this.scene.background=new T.Color('#8997a4');
+    this.house.setIntroLighting(true,!this.software);
     if(!this.software) this.prepareLighting();
     T.DefaultLoadingManager.onLoad=()=>{ this.dirty=true; };
     this.camera.position.copy(bootPosition);
     this.camera.lookAt(bootLook);
     this.anglesFrom(this.camera.quaternion);
     this.resetActors();
-    this.son.root.position.set(-3.86,0,3.19);
-    faceToward(this.son,-4.51,2.70);
+    this.son.root.position.set(-3.87,0,3.22);
+    faceToward(this.son,-4.39,2.80);
     const mom=this.family.get(1)!;
-    faceToward(mom,-3.80,2.65);
+    faceToward(mom,-3.97,2.60);
     poseActor(mom,'idle',0);
     this.son.root.visible=mom.root.visible=false;
     for(const actor of [this.son,mom]) {
@@ -180,9 +181,13 @@ export class HouseExperience {
 
   start() {
     this.enabled=true;
+    this.house.setIntroLighting(false,!this.software);
+    this.renderer.shadowMap.needsUpdate=true;
     this.son.root.visible=this.family.get(1)!.root.visible=true;
     this.camera.position.copy(bootPosition);
     this.camera.lookAt(bootLook);
+    this.applyFov();
+    this.camera.updateProjectionMatrix();
     this.resetActors();
     this.dirty=true;
   }
@@ -463,14 +468,19 @@ export class HouseExperience {
     this.camera.aspect=w/h;
     if(this.visit) this.setVisitPose();
     else if(this.station) this.setWorkPose(this.station);
+    else if(this.enabled) this.applyFov();
     else {
-      this.applyFov();
-      if(!this.enabled) {
-        this.camera.position.copy(introPosition);
-        const aim=introLook.clone();
-        if(this.camera.aspect<.85) aim.x=-4.12;
-        this.camera.lookAt(aim);
+      this.camera.position.copy(introPosition);
+      const aim=introLook.clone();
+      if(w<=660 || this.camera.aspect<=.8) {
+        this.camera.position.set(-3.96,1.53,1.04);
+        aim.set(-4.17,.74,3.31);
+        this.camera.fov=65;
+      } else {
+        aim.x-=T.MathUtils.clamp((1.62-this.camera.aspect)*.57,0,.38);
+        this.camera.fov=49;
       }
+      this.camera.lookAt(aim);
     }
     this.camera.updateProjectionMatrix();
     this.effects?.resize(w,h);
@@ -577,8 +587,12 @@ export class HouseExperience {
     this.animateChore(now,dt);
     const time=now/1000;
     const blink=!this.reducedMotion.matches;
-    if(!this.enabled) poseActor(this.son,'idle',time,1,dt);
-    if(!this.visit) this.avatars.get(this.son)?.frame(time,dt,undefined,undefined,blink);
+    if(!this.enabled) {
+      poseActor(this.son,'idle',time,1,dt);
+      this.avatars.get(this.son)?.frame(time,dt,this.eyesOf(this.family.get(1)!),undefined,blink);
+    } else if(!this.visit) {
+      this.avatars.get(this.son)?.frame(time,dt,undefined,undefined,blink);
+    }
     for(const [lesson,adult] of this.family) {
       if(this.visit?.lesson===lesson) continue;
       const distance=adult.root.position.distanceTo(this.son.root.position);

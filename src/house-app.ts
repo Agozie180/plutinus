@@ -1,4 +1,5 @@
 import '@fontsource-variable/dm-sans';
+import '@fontsource/instrument-serif/latin-400.css';
 import './house.css';
 import { chapterCount, isAddress, load, mergeSave, practice, startSession, type Gift, type Session } from './campaign.ts';
 import { guides, isLesson, makePuzzle, playAction, replay, type Lesson, type Tier } from './puzzles.ts';
@@ -43,10 +44,10 @@ main.innerHTML=`
     </header>
     <section class="entry" id="intro" aria-labelledby="intro-title">
       <div class="entry-inner">
-        <h1 id="intro-title">Before<br>Dinner<span>.</span></h1>
-        <p class="entry-lead">You’re Eli. Help your family get the house ready for dinner.</p>
+        <h1 id="intro-title">Before<br>Dinner</h1>
+        <p class="entry-lead">Play as Eli and help your family get the house ready for dinner.</p>
         <button class="action-primary" type="button" data-start>Enter the house ${icon('arrow',19)}</button>
-        <p class="intro-inputs"><span class="keys">W A S D</span> or tap the floor to move <b>·</b> Drag to look</p>
+        <p class="intro-inputs"><span class="intro-keyboard"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or click the floor to move.</span><span class="intro-touch">Tap the floor to move.</span> Drag to look.</p>
       </div>
     </section>
     <aside class="notebook" id="journal" aria-label="Household notebook" hidden></aside>
