@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.2.0",
     "@fontsource-variable/nunito": "^5.2.0",
+    "@fontsource/instrument-serif": "^5.3.0",
     "@mysten/dapp-kit-core": "2.0.1",
     "@mysten/sui": "3.0.1",
     "three": "^0.183.2"

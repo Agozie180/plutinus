@@ -170,7 +170,7 @@ function surface(source: T.Material, meshName: string) {
 }
 
 function key(name: string) {
-  return name.toLowerCase().replace(/^mixamorig[:_.]?/i, '').replace(/[^a-z0-9]/g, '');
+  return name.toLowerCase().replace(/^(?:mixamorig[:_.]?|bip01[\s_]+)/, '').replace(/[^a-z0-9]/g, '');
 }
 
 type Segment = { bone: T.Bone; rest: T.Quaternion; axis: T.Vector3; start: T.Object3D; end: T.Object3D };
@@ -227,6 +227,8 @@ function buildAvatar(actor: Actor, model: T.Object3D, yaw: number, shadows: bool
   pivot.name = 'avatar-' + actor.person;
   pivot.rotation.y = T.MathUtils.degToRad(Number.isFinite(yaw) ? yaw : 0);
   pivot.add(model);
+  // Refresh the skin's bind transforms before reading the model's upright bounds.
+  pivot.updateMatrixWorld(true);
   const bounds = new T.Box3().setFromObject(pivot);
   const height = bounds.max.y - bounds.min.y;
   if (height <= 0 || !Number.isFinite(height)) throw new Error('The avatar has invalid bounds.');
@@ -243,8 +245,8 @@ function buildAvatar(actor: Actor, model: T.Object3D, yaw: number, shadows: bool
   const chest = aim(required('Spine2', 'UpperChest', 'Chest', 'Spine1', 'Spine'));
   const head = aim(required('Head'));
   const eyes = [
-    find('LeftEye', 'eye.L', 'EyeLeft'),
-    find('RightEye', 'eye.R', 'EyeRight'),
+    find('LeftEye', 'eye.L', 'EyeLeft', 'LEye'),
+    find('RightEye', 'eye.R', 'EyeRight', 'REye'),
   ].filter((bone): bone is T.Bone => !!bone).map(aim);
 
   const segments: Segment[] = [];
@@ -254,19 +256,19 @@ function buildAvatar(actor: Actor, model: T.Object3D, yaw: number, shadows: bool
     segments.push({ bone, rest: bone.quaternion.clone(), axis: restPoint.sub(restOrigin).normalize(), start, end });
   };
 
-  const leftArm = required('LeftArm', 'LeftUpperArm', 'upper_arm.L');
-  const rightArm = required('RightArm', 'RightUpperArm', 'upper_arm.R');
+  const leftArm = required('LeftArm', 'LeftUpperArm', 'upper_arm.L', 'L UpperArm');
+  const rightArm = required('RightArm', 'RightUpperArm', 'upper_arm.R', 'R UpperArm');
   // The procedural rig indexes by world X in the forward-facing pose.
   const sides = leftArm.getWorldPosition(new T.Vector3()).x > rightArm.getWorldPosition(new T.Vector3()).x ?
     ['Right', 'Left'] : ['Left', 'Right'];
   const hands = sides.map((side, index) => {
     const suffix = side[0];
     const upper = side === 'Left' ? leftArm : rightArm;
-    const forearm = required(side + 'ForeArm', side + 'LowerArm', 'forearm.' + suffix);
-    const hand = required(side + 'Hand', 'hand.' + suffix);
-    const thigh = required(side + 'UpLeg', side + 'UpperLeg', 'thigh.' + suffix);
-    const shin = required(side + 'Leg', side + 'LowerLeg', 'shin.' + suffix);
-    const foot = required(side + 'Foot', 'foot.' + suffix);
+    const forearm = required(side + 'ForeArm', side + 'LowerArm', 'forearm.' + suffix, suffix + ' Forearm');
+    const hand = required(side + 'Hand', 'hand.' + suffix, suffix + ' Hand');
+    const thigh = required(side + 'UpLeg', side + 'UpperLeg', 'thigh.' + suffix, suffix + ' Thigh');
+    const shin = required(side + 'Leg', side + 'LowerLeg', 'shin.' + suffix, suffix + ' Calf');
+    const foot = required(side + 'Foot', 'foot.' + suffix, suffix + ' Foot');
     const driverArm = actor.arms[index];
     const driverLeg = actor.legs[index];
     segment(upper, forearm, driverArm.shoulder, driverArm.elbow);

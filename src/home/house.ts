@@ -34,7 +34,7 @@ const teal = paint('#344a40',.65);
 const worktop = paint('#d0c4ab',.44);
 const cabinetFace = paint('#577065',.57);
 const tile = paint('#ede1cf',.66);
-const warmShade = new T.MeshBasicMaterial({ color: '#f9dab0' });
+const warmShade = new T.MeshStandardMaterial({ color:'#b1804d',emissive:'#ffc784',emissiveIntensity:2.15,roughness:.38 });
 const concrete = paint('#737065',.91);
 
 function curtain(parent: T.Group,x: number,z: number,height: number, direction: 1|-1) {
@@ -291,20 +291,20 @@ export function buildHouse(scene:T.Scene) {
   pendants(home,[[2.45,-2.36],[3.68,-2.36]],1.99,16);
 
   // Utility room and laundry work surface.
-  counter(home,-3.43,4.42,2.63,.84,-1,.94,paint('#75665c'));
+  counter(home,-3.43,4.42,2.63,.84,-1,.94,paint('#46504a',.39));
   obstacles.push({x:-3.43,z:4.42,w:2.67,d:.86});
   washer(home,-5.19,4.52);
   obstacles.push({x:-5.19,z:4.52,w:.63,d:.68});
   for(let x=0;x<7;x++) for(let z=0;z<6;z++) {
-    block(home,paint((x+z)%2===0?'#bbb1a0':'#c6bcab'),.655,.008,.657,-5.51+x*.659,.009,1.02+z*.658);
+    block(home,paint((x+z)%2===0?'#9f998b':'#aba294',.57),.655,.008,.657,-5.51+x*.659,.009,1.02+z*.658);
   }
   block(home,oak,1.64,.049,.304,-3.58,1.66,4.777,.011);
   for (const [x,color] of [[-4.2,'#908475'],[-3.8,'#b69d7e'],[-3.44,'#6b786b']] as const) {
-    round(home,paint(color),.084,.077,.242,x,1.804,4.77,20);
-    round(home,trim,.079,.079,.025,x,1.926,4.77,20);
+    round(home,paint(color,.34),.084,.077,.242,x,1.804,4.77,28);
+    round(home,brass,.079,.079,.025,x,1.926,4.77,28);
   }
   flatLabel(home,'CARE LABELS FIRST',.42,-2.48,1.51,4.905).rotation.y=Math.PI;
-  pendants(home,[[-3.70,3.59]],2.31,20);
+  pendants(home,[[-3.96,3.63]],2.31,12);
 
   // Sunroom console and a reading corner alongside the windows.
   counter(home,3.75,4.07,2.67,.72,-1,.90,paint('#655347'));
@@ -351,6 +351,28 @@ export function buildHouse(scene:T.Scene) {
   scene.add(sunset,sunset.target);
   const fill = new T.DirectionalLight('#e3e8ff',.59);
   fill.position.set(2,3,6); scene.add(fill);
+  const introTarget=new T.Object3D();
+  introTarget.position.set(-4.24,1.09,3.23);
+  const keyLight=new T.SpotLight('#ffd7aa',24,8,.77,.74);
+  keyLight.position.set(-2.59,2.48,2.47);
+  keyLight.target=introTarget;
+  keyLight.shadow.mapSize.set(1024,1024);
+  keyLight.shadow.camera.near=.2;
+  keyLight.shadow.camera.far=8;
+  keyLight.shadow.normalBias=.012;
+  keyLight.shadow.bias=-.00012;
+  const rimLight=new T.PointLight('#ffd7a4',8,4,2);
+  rimLight.position.set(-5.28,1.94,3.72);
+  scene.add(introTarget,keyLight,rimLight);
+
+  function setIntroLighting(active:boolean,shadows:boolean) {
+    sky.intensity=active?.63:1.48;
+    sunset.intensity=active?.21:2.12;
+    sunset.castShadow=!active && shadows;
+    fill.intensity=active?.49:.59;
+    keyLight.visible=rimLight.visible=active;
+    keyLight.castShadow=active && shadows;
+  }
   combineArchitecture(home,new Set([floor,postcard]));
 
   for (const station of stations) {
@@ -392,5 +414,5 @@ export function buildHouse(scene:T.Scene) {
     for(const [id,result] of ready) result.visible=done.has(id) && active!==id;
     for(const [id,props] of waiting) props.visible=!done.has(id) && active!==id;
   }
-  return { floor, obstacles, zones, postcard, fridge, setReady };
+  return { floor, obstacles, zones, postcard, fridge, setReady, setIntroLighting };
 }
