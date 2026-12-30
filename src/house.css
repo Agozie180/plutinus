@@ -54,13 +54,13 @@ body:not(.inside-house) .wordmark { color: #773b25; font-size: .78rem; font-weig
 /* A linen flyleaf beside a live portrait. The double rule follows the fold. */
 .entry {
   position: absolute; z-index: 4; inset: 0; display: flex; align-items: center;
-  background: linear-gradient(to right, #f6edda 0%, #f6edda 39.6%, transparent 39.6%);
+  background: linear-gradient(to right, #f6edda 0%, #f6edda 41%, transparent 41%);
   color: #39251c; overflow-y: auto;
 }
 @media (aspect-ratio > 1/1) {
-  .entry::before { content: ''; position: absolute; left: 39%; inset-block: 0; border-left: 1px solid #875e39; }
+  .entry::before { content: ''; position: absolute; left: 40.5%; inset-block: 0; border-left: 1px solid #875e39; }
 }
-.entry-inner { margin: auto 0 auto 7vw; width: 29vw; padding: 11vh 0 6vh; }
+.entry-inner { margin: auto 0 auto 7vw; width: 31vw; padding: 10vh 0 6vh; }
 .entry h1 { font: 400 min(10vw,17vh)/.87 'Instrument Serif', Georgia, serif; letter-spacing: -.032em; }
 .entry em { display: block; color: #983e25; font-style: italic; font-weight: inherit; }
 .entry-lead { margin: 4vh 0; max-width: 28ch; font-size: clamp(.94rem,1.28vw,1.2rem); line-height: 1.48; text-wrap: pretty; }
@@ -144,14 +144,14 @@ body:not(.inside-house) .wordmark { color: #773b25; font-size: .78rem; font-weig
 .work-status.mistake p { color: #ffebd9; }
 .family-conversation {
   position: absolute; bottom: max(20px,env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 4;
-  display: flex; align-items: center; justify-content: space-between; gap: 23px;
-  width: min(730px,calc(100% - 34px)); padding: 15px 17px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  width: min(660px,calc(100% - 34px)); padding: 12px 15px 13px;
   border: 1px solid var(--line); border-radius: 13px; background: var(--surface);
   box-shadow: var(--shadow); color: #f5eedf;
 }
 .family-conversation h2 { margin: 5px 0 5px; font-size: clamp(1.17rem,3.5vw,1.62rem); line-height: 1.05; letter-spacing: -.033em; }
 .family-conversation h2:focus { outline: none; }
-.family-conversation p:not(.tiny-label) { font-size: .91rem; line-height: 1.44; color: var(--muted); }
+.family-conversation p:not(.tiny-label) { max-width: 48ch; font-size: .86rem; line-height: 1.38; color: var(--muted); }
 .conversation-actions { flex: 0 0 auto; display: flex; justify-content: end; align-items: center; flex-wrap: wrap; gap: 7px; }
 .conversation-actions .action-primary, .conversation-actions .light-button { min-height: 38px; padding: 7px 11px; }
 .interface:has(.family-conversation:not([hidden])) .camera-lock { display: none; }
@@ -183,11 +183,11 @@ dialog::backdrop { background: #14231c89; }
   .entry { background: none; align-items: flex-end; }
   .entry-inner {
     margin: auto 0 0; width: 100%; background: #f6edda; text-align: center;
-    padding: 3.5dvh 4vw max(3.5dvh, env(safe-area-inset-bottom)); outline: 1px solid #875e39; outline-offset: -6px;
+    padding: 2.7dvh 4vw max(3.5dvh, env(safe-area-inset-bottom)); outline: 1px solid #875e39; outline-offset: -6px;
   }
-  .entry h1 { font-size: min(15vw,10dvh); }
+  .entry h1 { font-size: min(13vw,8.8dvh); }
   .entry em { display: inline; }
-  .entry-lead { margin: 2.3dvh auto; max-width: 32ch; font-size: .94rem; }
+  .entry-lead { margin: 1.8dvh auto; max-width: 32ch; font-size: .94rem; }
   .entry .action-primary { gap: 28px; min-height: 46px; }
   .intro-inputs { margin-top: 1.5dvh; }
 }
@@ -212,7 +212,7 @@ dialog::backdrop { background: #14231c89; }
   .work-heading > div { padding: 8px 11px; }
   .work-bottom { left: 12px; bottom: max(12px,env(safe-area-inset-bottom)); width: min(345px,calc(100% - 24px)); }
   .work-status { gap: 7px; padding: 9px 11px; }
-  .family-conversation { bottom: max(12px,env(safe-area-inset-bottom)); width: calc(100% - 24px); flex-direction: column; align-items: stretch; gap: 10px; padding: 11px 12px; }
+  .family-conversation { bottom: max(12px,env(safe-area-inset-bottom)); width: calc(100% - 24px); flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 11px; }
   .family-conversation p:not(.tiny-label) { font-size: .82rem; }
   .floor-tip { width: max-content; max-width: calc(100% - 16px); bottom: 8px; font-size: .71rem; }
 }

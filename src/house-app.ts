@@ -354,8 +354,8 @@ function handover(gift:Gift) {
   conversation.innerHTML=`<div><p class="tiny-label">${names[lesson-1]} · ${stations[lesson-1].room} ready</p>
     <h2 id="conversation-heading" tabindex="-1">${guides[lesson-1].gifts[tier][0]}</h2>
     <p>“${giftDialogue[lesson-1]}”</p></div>
-    <div class="conversation-actions"><button class="action-primary" type="button" ${dayReady?'data-ending':'data-end-conversation'}>${dayReady?'Sit down for dinner':'Back to the house'} ${icon('arrow',17)}</button>
-    <button class="light-button" type="button" data-gifts>Family gifts</button></div>`;
+    <div class="conversation-actions"><button class="action-primary" type="button" ${dayReady?'data-ending':'data-end-conversation'}>${dayReady?'Sit down for dinner':'Continue'} ${icon('arrow',17)}</button>
+    </div>`;
   conversation.querySelector<HTMLElement>('h2')?.focus({preventScroll:true});
   announce(names[lesson-1]+' gives Eli a '+guides[lesson-1].gifts[tier][0]+'.');
   refresh();
@@ -373,7 +373,7 @@ function show(panel:NonNullable<typeof sheet>) {
   else if(panel==='ending') dialog.innerHTML=`<section class="sheet">${header('Dinner’s ready',chapters[local.tier].toUpperCase())}
     <p>${local.tier?'There’s a clean plate and a place for everyone. The family pulls up their chairs.':'Mom calls everyone to the table. The chores you finished made time for the family to eat together.'}</p>
     <div class="sheet-buttons"><button class="action-primary" type="button" ${local.tier?'data-dismiss':'data-next="1"'}>${local.tier?'Back to the house':'Play Sunday Dinner'} ${icon('arrow',17)}</button>
-    <button class="light-button" type="button" data-gifts>Family gifts</button></div></section>`;
+  </div></section>`;
   else if(panel==='gifts') {
     const gifts=[...local.gifts].reverse();
     dialog.innerHTML=`<section class="sheet gift-sheet">${header('Family gifts','YOUR KEEPSAKES')}

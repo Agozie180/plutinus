@@ -303,7 +303,7 @@ export function buildHouse(scene:T.Scene) {
     round(home,paint(color,.34),.084,.077,.242,x,1.804,4.77,28);
     round(home,brass,.079,.079,.025,x,1.926,4.77,28);
   }
-  flatLabel(home,'CARE LABELS FIRST',.42,-2.48,1.51,4.905).rotation.y=Math.PI;
+  const laundryLabel=flatLabel(home,'SORT BY FABRIC',.42,-2.48,1.51,4.905); laundryLabel.name='intro-laundry-label'; laundryLabel.rotation.y=Math.PI;
   pendants(home,[[-3.96,3.63]],2.31,12);
 
   // Sunroom console and a reading corner alongside the windows.
@@ -319,7 +319,7 @@ export function buildHouse(scene:T.Scene) {
   block(home,oak,.481,.55,.47,2.26,.271,1.41,.014);
   block(home,oak,.523,.048,.505,2.26,.568,1.41,.012);
   plant(home,2.29,.598,1.42,.73,2);
-  flatLabel(home,'CHECK SOIL BEFORE WATERING',.59,3.50,1.42,4.905).rotation.y=Math.PI;
+  const plantLabel=flatLabel(home,'CHECK THE SOIL',.59,3.50,1.42,4.905); plantLabel.name='intro-plant-label'; plantLabel.rotation.y=Math.PI;
   const reading = new T.PointLight('#ffcf9b',3.2,4);
   reading.position.set(5.26,1.35,2.64); home.add(reading);
   round(home,brass,.016,.016,1.31,5.46,.655,2.64,12);
