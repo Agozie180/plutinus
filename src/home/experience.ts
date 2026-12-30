@@ -332,7 +332,8 @@ export class HouseExperience {
     poseActor(adult,elapsed<1?'give':talking?'talk':'idle',time,1,dt);
     poseActor(this.son,'receive',now/1000,1,dt);
     const shared=adult.root.position.clone().lerp(this.son.root.position,.56);
-    shared.y=.99;
+    // Keep the keepsake and both hands above the dialogue surface so the handoff reads clearly.
+    shared.y=1.18;
     reach(adult,1,shared,reachAdult);
     reach(this.son,0,shared,reachEli);
     this.avatars.get(adult)?.frame(time,dt,this.eyesOf(this.son),cue,blink);
@@ -340,7 +341,7 @@ export class HouseExperience {
     const from=this.handOf(adult,1);
     const to=this.handOf(this.son,0);
     visit.reward.position.copy(from.lerp(to,passing));
-    visit.reward.position.y+=.014+Math.sin(passing*Math.PI)*.025;
+    visit.reward.position.y+=.020+Math.sin(passing*Math.PI)*.035;
     visit.reward.rotation.y=adult.heading+.54;
   }
 
