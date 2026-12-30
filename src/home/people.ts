@@ -259,10 +259,10 @@ export function poseActor(actor:Actor,motion:Motion,t:number,weight=1,dt=1) {
     const talking=i===1?gesturing:gesturing*.31;
     const working=motion==='work'?(i===1?1:.52):0;
     const offering=motion==='give'&&i===1||motion==='receive'&&i===0?1:0;
-    shoulder.rotation.z=ease(shoulder.rotation.z,side*(.126+talking*.20+working*.10));
-    shoulder.rotation.x=ease(shoulder.rotation.x,-.035+stride*.75-talking*.66-working*.42-offering*.55);
+    shoulder.rotation.z=ease(shoulder.rotation.z,side*(.092+talking*.14+working*.10));
+    shoulder.rotation.x=ease(shoulder.rotation.x,.062+stride*.75-talking*.55-working*.42-offering*.55);
     shoulder.rotation.y=ease(shoulder.rotation.y,-side*(.09+talking*.38+working*.22));
-    elbow.rotation.x=ease(elbow.rotation.x,-.14-talking*.84-working*.64-offering*.76+Math.sin(sway+side)*.045);
+    elbow.rotation.x=ease(elbow.rotation.x,-.25-(i===0?.09:0)-talking*.82-working*.64-offering*.76+Math.sin(sway+side)*.045);
     elbow.rotation.z=ease(elbow.rotation.z,-side*(.038+talking*.08));
     hand.rotation.x=ease(hand.rotation.x,-.10-working*.16+talking*.09);
     hand.rotation.y=ease(hand.rotation.y,side*(.30+offering*.45));

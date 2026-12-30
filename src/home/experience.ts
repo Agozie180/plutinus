@@ -21,8 +21,8 @@ type Callbacks = {
 };
 const bootPosition = new T.Vector3(-.39,1.54,.34);
 const bootLook = new T.Vector3(2.15,1.16,-3.98);
-const introPosition = new T.Vector3(-3.51,1.38,1.01);
-const introLook = new T.Vector3(-3.62,1.06,3.36);
+const introPosition = new T.Vector3(-4.13,1.40,1.26);
+const introLook = new T.Vector3(-4.08,1.18,3.1);
 const fov=55;
 const moveKeys=new Set(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown']);
 const Y=new T.Vector3(0,1,0);
@@ -97,13 +97,17 @@ export class HouseExperience {
     this.camera.lookAt(bootLook);
     this.anglesFrom(this.camera.quaternion);
     this.resetActors();
-    this.son.root.position.set(-3.87,0,3.22);
+    this.son.root.position.set(-3.65,0,3.14);
     faceToward(this.son,-4.39,2.80);
     const mom=this.family.get(1)!;
     faceToward(mom,-3.97,2.60);
     poseActor(mom,'idle',0);
-    this.son.root.visible=mom.root.visible=false;
-    for(const actor of [this.son,mom]) {
+    // Keep the procedural rig hidden while the authored skinned characters load.
+    // Previously only Eli and Mom were requested here, so the other relatives
+    // could remain as the blocky construction rig for most of a play session.
+    const actors=[this.son,...this.family.values()];
+    for(const actor of actors) actor.root.visible=false;
+    for(const actor of actors) {
       void this.requestAvatar(actor).finally(()=>{
         actor.root.visible=true;
         this.dirty=true;
@@ -181,9 +185,9 @@ export class HouseExperience {
 
   start() {
     this.enabled=true;
+    this.camera.clearViewOffset();
     this.house.setIntroLighting(false,!this.software);
     this.renderer.shadowMap.needsUpdate=true;
-    this.son.root.visible=this.family.get(1)!.root.visible=true;
     this.camera.position.copy(bootPosition);
     this.camera.lookAt(bootLook);
     this.applyFov();
@@ -261,7 +265,6 @@ export class HouseExperience {
     faceToward(adult,this.son.root.position.x,this.son.root.position.z+bias);
     const prop=reward?keepsake(this.scene,lesson):undefined;
     this.visit={lesson,since:performance.now(),reward:prop,speech:readLine(line)};
-    void this.requestAvatar(adult);
     this.setVisitPose();
     this.animateVisit(this.visit.since);
     this.dirty=true;
@@ -294,11 +297,13 @@ export class HouseExperience {
     const adult=this.family.get(station.id)!;
     const middle=this.son.root.position.clone().add(adult.root.position).multiplyScalar(.5);
     const narrow=this.camera.aspect<.8;
-    const distance=(station.id===3?1.56:1.88)+(narrow?.14:0);
+    const distance=(station.id===3?1.56:1.78)+(narrow?.14:0);
     const position=middle.clone().add(new T.Vector3(station.front*.21,1.47,station.front*distance));
-    const aim=middle.clone().add(new T.Vector3(0,1.18,0));
+    const aim=middle.clone().add(new T.Vector3(0,narrow?1.10:1.23,0));
     const orient=new T.Matrix4().lookAt(position,aim,Y);
-    this.camera.fov=narrow?83:48;
+    // Keep both profiles in view on narrow screens without excess ceiling on desktop.
+    const halfWidth=middle.distanceTo(adult.root.position)+.39;
+    this.camera.fov=Math.max(40,T.MathUtils.radToDeg(2*Math.atan(halfWidth/(distance*this.camera.aspect))));
     this.camera.updateProjectionMatrix();
     this.workPose={position,rotation:new T.Quaternion().setFromRotationMatrix(orient)};
   }
@@ -423,7 +428,6 @@ export class HouseExperience {
   }
 
   go(lesson:Lesson,enter=false) {
-    void this.requestAvatar(this.family.get(lesson)!);
     if(this.station||this.visit) this.close();
     const station=stations[lesson-1];
     if(Math.hypot(this.player.x-station.x,this.player.z-station.approach)<.43) {
@@ -471,16 +475,12 @@ export class HouseExperience {
     else if(this.enabled) this.applyFov();
     else {
       this.camera.position.copy(introPosition);
-      const aim=introLook.clone();
-      if(w<=660 || this.camera.aspect<=.8) {
-        this.camera.position.set(-3.96,1.53,1.04);
-        aim.set(-4.17,.74,3.31);
-        this.camera.fov=65;
-      } else {
-        aim.x-=T.MathUtils.clamp((1.62-this.camera.aspect)*.57,0,.38);
-        this.camera.fov=49;
-      }
-      this.camera.lookAt(aim);
+      // Center the two faces in the exposed part of the canvas, not behind the title.
+      const portrait=w<=h;
+      this.camera.fov=portrait?Math.max(57,T.MathUtils.radToDeg(2*Math.atan(.40/this.camera.aspect))):
+        Math.max(38,T.MathUtils.radToDeg(2*Math.atan(.69/this.camera.aspect)));
+      this.camera.lookAt(introLook);
+      this.camera.setViewOffset(w,h,portrait?0:-w*.198,portrait?h*.19:0,w,h);
     }
     this.camera.updateProjectionMatrix();
     this.effects?.resize(w,h);
@@ -596,7 +596,6 @@ export class HouseExperience {
     for(const [lesson,adult] of this.family) {
       if(this.visit?.lesson===lesson) continue;
       const distance=adult.root.position.distanceTo(this.son.root.position);
-      if(this.enabled && !this.avatarRequests.has(adult) && distance<3.3 && this.sameArea(stations[lesson-1])) void this.requestAvatar(adult);
       if(distance>6) continue;
       poseActor(adult,'idle',time,1,dt);
       const lookAt=distance<2 && !this.station?this.eyesOf(this.son):undefined;

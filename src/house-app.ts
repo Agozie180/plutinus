@@ -1,5 +1,6 @@
 import '@fontsource-variable/dm-sans';
 import '@fontsource/instrument-serif/latin-400.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
 import './house.css';
 import { chapterCount, isAddress, load, mergeSave, practice, startSession, type Gift, type Session } from './campaign.ts';
 import { guides, isLesson, makePuzzle, playAction, replay, type Lesson, type Tier } from './puzzles.ts';
@@ -35,7 +36,10 @@ main.innerHTML=`
   <span class="reticle" aria-hidden="true"></span>
   <div class="interface">
     <header class="hud-top">
-      <div class="wordmark"><span class="home-icon">${icon('home',19)}</span><span>Plutinus</span></div>
+      <div class="wordmark"><span class="home-icon">${icon('home',19)}</span><svg class="supper-mark" aria-hidden="true" viewBox="0 0 56 40" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 30h50l-6 5H9zM8 30a20 15 0 0 1 40 0M25 15a3 3 0 1 1 6 0M14 26q2-4 7-6"/>
+        <path d="M16 12c-4-4 3-5 0-9m24 9c4-4-3-5 0-9M28 6V2"/>
+      </svg><span>Plutinus</span></div>
       <div class="hud-tools">
         <button class="hud-button camera-lock" type="button" data-lock aria-label="Lock mouse to look">Look mode</button>
         <button class="hud-button sound-control" type="button" data-sound aria-label="Sound" aria-pressed="false">${icon('mute',18)}</button>
@@ -44,10 +48,10 @@ main.innerHTML=`
     </header>
     <section class="entry" id="intro" aria-labelledby="intro-title">
       <div class="entry-inner">
-        <h1 id="intro-title">Before<br>Dinner</h1>
-        <p class="entry-lead">Play as Eli and help your family get the house ready for dinner.</p>
-        <button class="action-primary" type="button" data-start>Enter the house ${icon('arrow',19)}</button>
-        <p class="intro-inputs"><span class="intro-keyboard"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or click the floor to move.</span><span class="intro-touch">Tap the floor to move.</span> Drag to look.</p>
+        <h1 id="intro-title">Before <em>Dinner</em></h1>
+        <p class="entry-lead">Help Eli finish four chores while there’s still light in the kitchen.</p>
+        <button class="action-primary" type="button" data-start>Enter the house ${icon('arrow',21)}</button>
+        <p class="intro-inputs"><span class="intro-keyboard">WASD or click to move.</span><span class="intro-touch">Tap the floor to move.</span> Drag to look.</p>
       </div>
     </section>
     <aside class="notebook" id="journal" aria-label="Household notebook" hidden></aside>

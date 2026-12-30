@@ -147,15 +147,15 @@ function surface(source: T.Material, meshName: string) {
     skin.roughness = .55;
     skin.metalness = 0;
     skin.metalnessMap = null;
-    skin.sheen = .4;
+    skin.sheen = .16;
     skin.sheenRoughness = .6;
     skin.sheenColor.set('#d98b73');
     skin.specularIntensity = .6;
     skin.envMapIntensity = .85;
-    skin.clearcoat = .11;
-    skin.clearcoatRoughness = .53;
+    // Rocketbox uses one atlas for the entire face, not a separate glossy eye layer.
+    skin.clearcoat = 0;
     skin.normalMap ??= detailMap(true);
-    skin.normalScale.multiplyScalar(source.normalMap ? .85 : .14);
+    if (!source.normalMap) skin.normalScale.setScalar(.14);
     return skin;
   }
   if (/outfit|cloth|shirt|fabric|dress|pants|trouser|denim|jean|jacket|sweater|skirt/.test(label)) {
@@ -249,6 +249,20 @@ function buildAvatar(actor: Actor, model: T.Object3D, yaw: number, shadows: bool
     find('RightEye', 'eye.R', 'EyeRight', 'REye'),
   ].filter((bone): bone is T.Bone => !!bone).map(aim);
 
+  // Rocketbox animates the face with joints rather than morph targets. Use
+  // each pair's rest spacing so lid travel scales with the individual model.
+  const lids = [] as { bone: T.Bone; rest: T.Vector3; travel: T.Vector3 }[];
+  if (!blink.length) for (const side of ['L', 'R']) {
+    const top = find(side + 'EyeBlinkTop'), bottom = find(side + 'EyeBlinkBottom');
+    if (!top || !bottom || top.parent !== bottom.parent) continue;
+    const gap = bottom.position.clone().sub(top.position);
+    lids.push({ bone: top, rest: top.position.clone(), travel: gap.clone().multiplyScalar(.76) },
+      { bone: bottom, rest: bottom.position.clone(), travel: gap.multiplyScalar(-.24) });
+  }
+  const jawBone = !mouth.length && find('MJaw');
+  const jaw = jawBone ? aim(jawBone) : undefined;
+  let jawAngle = 0;
+
   const segments: Segment[] = [];
   const segment = (bone: T.Bone, child: T.Bone, start: T.Object3D, end: T.Object3D) => {
     const restPoint = bone.parent!.worldToLocal(child.getWorldPosition(new T.Vector3()));
@@ -317,7 +331,14 @@ function buildAvatar(actor: Actor, model: T.Object3D, yaw: number, shadows: bool
     }
     const closure = blinking && time >= blinkAt ? Math.sin(Math.PI * (time - blinkAt) / blinkDuration) : 0;
     for (const { values, index } of blink) values[index] = Math.max(0, closure);
+    for (const { bone, rest, travel } of lids) bone.position.copy(rest).addScaledVector(travel, closure);
     const blend = 1 - Math.exp(-dt * 28);
+    if (jaw) {
+      const opening = !speech || speech.shape === 'pp' ? 0 :
+        speech.strength * (/^(aa|oh|e)$/.test(speech.shape) ? .17 : .065);
+      jawAngle = T.MathUtils.lerp(jawAngle, opening, blend);
+      applyAim(jaw, delta.setFromEuler(euler.set(jawAngle, 0, 0)));
+    }
     for (const { values, index, name } of mouth) {
       const active = speech && (name === 'viseme' + speech.shape || !hasVisemes && name === 'jawopen');
       values[index] = T.MathUtils.lerp(values[index], active ? speech.strength : 0, blend);
