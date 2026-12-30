@@ -22,7 +22,7 @@ type Callbacks = {
 const bootPosition = new T.Vector3(-.39,1.54,.34);
 const bootLook = new T.Vector3(2.15,1.16,-3.98);
 const introPosition = new T.Vector3(-4.13,1.40,1.26);
-const introLook = new T.Vector3(-4.08,1.18,3.1);
+const introLook = new T.Vector3(-4.08,1.06,3.1);
 const fov=55;
 const moveKeys=new Set(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown']);
 const Y=new T.Vector3(0,1,0);
@@ -187,6 +187,8 @@ export class HouseExperience {
     this.enabled=true;
     this.camera.clearViewOffset();
     this.house.setIntroLighting(false,!this.software);
+    this.scene.getObjectByName('intro-laundry-label')!.visible=true;
+    this.scene.getObjectByName('intro-plant-label')!.visible=true;
     this.renderer.shadowMap.needsUpdate=true;
     this.camera.position.copy(bootPosition);
     this.camera.lookAt(bootLook);
@@ -297,9 +299,9 @@ export class HouseExperience {
     const adult=this.family.get(station.id)!;
     const middle=this.son.root.position.clone().add(adult.root.position).multiplyScalar(.5);
     const narrow=this.camera.aspect<.8;
-    const distance=(station.id===3?1.56:1.78)+(narrow?.14:0);
-    const position=middle.clone().add(new T.Vector3(station.front*.21,1.47,station.front*distance));
-    const aim=middle.clone().add(new T.Vector3(0,narrow?1.10:1.23,0));
+    const distance=(station.id===3?1.82:2.02)+(narrow?.16:0);
+    const position=middle.clone().add(new T.Vector3(station.front*.21,1.58,station.front*distance));
+    const aim=middle.clone().add(new T.Vector3(0,narrow?1.25:1.34,0));
     const orient=new T.Matrix4().lookAt(position,aim,Y);
     // Keep both profiles in view on narrow screens without excess ceiling on desktop.
     const halfWidth=middle.distanceTo(adult.root.position)+.39;
