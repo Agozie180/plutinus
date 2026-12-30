@@ -231,3 +231,10 @@ dialog::backdrop { background: #14231c89; }
 @media (prefers-reduced-motion: reduce) {
   .point i { transition: none; }
 }
+
+
+/* Keep the final beat visible without covering the family’s faces. */
+dialog:has(.ending-sheet) { transform: translateY(12vh); }
+@media (max-aspect-ratio: 1/1) {
+  dialog:has(.ending-sheet) { transform: translateY(8vh); }
+}

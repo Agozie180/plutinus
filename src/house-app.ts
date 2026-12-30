@@ -370,7 +370,7 @@ function show(panel:NonNullable<typeof sheet>) {
   if(panel==='postcard') dialog.innerHTML=`<section class="sheet postcard">${header('A note from Lofi','THE FRIDGE POSTCARD')}
     <p>“Eli, thanks for letting me drop by. I left a parcel for you with your mom. Good luck getting the house ready for dinner.”</p>
     <p class="signed">— Lofi</p><button class="action-primary" type="button" data-dismiss>Put the postcard back</button></section>`;
-  else if(panel==='ending') dialog.innerHTML=`<section class="sheet">${header('Dinner’s ready',chapters[local.tier].toUpperCase())}
+  else if(panel==='ending') dialog.innerHTML=`<section class="sheet ending-sheet">${header('Dinner’s ready',chapters[local.tier].toUpperCase())}
     <p>${local.tier?'There’s a clean plate and a place for everyone. The family pulls up their chairs.':'Mom calls everyone to the table. The chores you finished made time for the family to eat together.'}</p>
     <div class="sheet-buttons"><button class="action-primary" type="button" ${local.tier?'data-dismiss':'data-next="1"'}>${local.tier?'Back to the house':'Play Sunday Dinner'} ${icon('arrow',17)}</button>
   </div></section>`;
