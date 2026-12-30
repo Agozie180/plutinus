@@ -45,23 +45,25 @@ canvas:focus { outline-offset: -4px; }
 .hud-button:hover, .leave-button:hover { color: #fdf5e2; background: var(--surface-raised); }
 .hud-button span { color: #edd8a8; font-size: .68rem; border-left: 1px solid #dbd4be56; padding-left: 6px; margin-left: 1px; }
 .sound-control { width: 38px; padding-inline: 0; }
-body:not(.inside-house) .hud-tools { visibility: hidden; }
+body:not(.inside-house) .hud-tools, body:not(.inside-house) .home-icon { display: none; }
+body:not(.inside-house) .hud-top { padding: 5vh 7vw; background: none; }
+body:not(.inside-house) .wordmark { color: #773b25; font-size: .78rem; font-weight: 760; letter-spacing: .24em; text-transform: uppercase; }
+.supper-mark { width: 44px; height: 32px; }
+.inside-house .supper-mark { display: none; }
 
-body:not(.inside-house) .hud-top { padding: clamp(18px, 3vw, 42px) clamp(22px, 5.5vw, 88px); background: none; }
-body:not(.inside-house) .wordmark { gap: 9px; color: #f7ebd6; font-size: .94rem; font-weight: 650; letter-spacing: .025em; }
-body:not(.inside-house) .home-icon { width: 33px; height: 33px; border: 1px solid #e3b77770; border-radius: 50%; color: #edc88d; background: #16150f94; }
-
+/* A linen flyleaf beside a live portrait. The double rule follows the fold. */
 .entry {
   position: absolute; z-index: 4; inset: 0; display: flex; align-items: center;
-  background: linear-gradient(90deg, #100e0bf7 4%, #100e0bef 23%, #100e0b9c 39%, #100e0b20 57%, transparent 72%),
-    linear-gradient(0deg, #100e0b80, transparent 39%, transparent 73%, #100e0b59);
+  background: linear-gradient(to right, #f6edda 0%, #f6edda 39.6%, transparent 39.6%);
+  color: #39251c; overflow-y: auto;
 }
-.entry-inner { margin-left: clamp(24px, 8.5vw, 148px); max-width: min(38vw, 420px); padding-top: 4vh; }
-.entry h1 {
-  margin: 0 0 23px; color: #f9ecd7; font: 400 clamp(4.2rem, 7.3vw, 8rem)/.87 'Instrument Serif', Georgia, serif;
-  letter-spacing: -.035em;
+@media (aspect-ratio > 1/1) {
+  .entry::before { content: ''; position: absolute; left: 39%; inset-block: 0; border-left: 1px solid #875e39; }
 }
-.entry-lead { max-width: 30ch; color: #e1d4c1; font-size: clamp(.95rem, 1.25vw, 1.12rem); line-height: 1.6; }
+.entry-inner { margin: auto 0 auto 7vw; width: 29vw; padding: 11vh 0 6vh; }
+.entry h1 { font: 400 min(10vw,17vh)/.87 'Instrument Serif', Georgia, serif; letter-spacing: -.032em; }
+.entry em { display: block; color: #983e25; font-style: italic; font-weight: inherit; }
+.entry-lead { margin: 4vh 0; max-width: 28ch; font-size: clamp(.94rem,1.28vw,1.2rem); line-height: 1.48; text-wrap: pretty; }
 .action-primary, .light-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent;
   border-radius: 9px; padding: 10px 14px; min-height: 42px; font-size: .84rem; font-weight: 760;
@@ -69,16 +71,12 @@ body:not(.inside-house) .home-icon { width: 33px; height: 33px; border: 1px soli
 .action-primary { color: #222c24; background: var(--accent); border-color: #ffe2b7; box-shadow: 0 2px 8px #1018112e; }
 .action-primary:hover { background: #f1deb9; }
 .entry .action-primary {
-  margin-top: 27px; min-height: 50px; gap: 24px; padding: 11px 18px;
-  border-radius: 6px; border-color: #f7d6a3; background: #e6b978; color: #221810;
-  box-shadow: inset 0 1px #ffe2b7, 0 4px 22px #0005;
+  min-height: 50px; gap: 2.6vw; padding: 10px 20px; font-size: .98rem; font-weight: 600;
+  border: 1px solid #6b2817; border-radius: 4px; background: #82351f; color: #fff8e9; box-shadow: inset 0 0 0 3px #82351f, inset 0 0 0 4px #efc58670;
 }
-.entry .action-primary:hover { background: #f4cd96; }
-.intro-inputs { margin-top: 22px; color: #bfb09d; font-size: .75rem; line-height: 1.7; }
-.intro-inputs kbd {
-  display: inline-grid; place-items: center; min-width: 1.45em; margin-right: 2px; padding: 0 2px;
-  border: 1px solid #ddba884f; border-radius: 3px; color: #e9d8bf; font: inherit;
-}
+.entry .action-primary:hover { background: #582314; }
+.entry .action-primary:focus-visible { outline-color: #582314; }
+.intro-inputs { margin-top: 16px; color: #694d3b; font-size: .8rem; line-height: 1.5; }
 .intro-touch { display: none; }
 @media (pointer: coarse) {
   .intro-keyboard { display: none; }
@@ -179,13 +177,27 @@ dialog::backdrop { background: #14231c89; }
 .gift-list article small { color: #d8c8a7; font-size: .71rem; }
 .gift-list article .light-button { grid-column: 2; grid-row: 1 / 3; }
 
-@media (max-width: 660px), (max-aspect-ratio: 4/5) {
-  .entry { background: linear-gradient(0deg, #100e0b 2%, #100e0bf5 23%, #100e0b56 52%, transparent 73%, #100e0b36); align-items: flex-end; padding-bottom: max(26px, calc(env(safe-area-inset-bottom) + 18px)); }
-  .entry-inner { max-width: calc(100% - 44px); margin-left: 22px; padding-top: 0; }
-  .entry h1 { font-size: clamp(3.55rem, 13vw, 5.3rem); margin-bottom: 13px; }
-  .entry-lead { max-width: 33ch; }
-  .entry .action-primary { margin-top: 17px; min-height: 46px; }
-  .intro-inputs { margin-top: 13px; }
+@media (max-aspect-ratio: 1/1) {
+  body:not(.inside-house) .hud-top { padding: max(18px, env(safe-area-inset-top)) 7vw 45px; background: linear-gradient(#1d100bc4,transparent); }
+  body:not(.inside-house) .wordmark { color: #fff5de; }
+  .entry { background: none; align-items: flex-end; }
+  .entry-inner {
+    margin: auto 0 0; width: 100%; background: #f6edda; text-align: center;
+    padding: 3.5dvh 4vw max(3.5dvh, env(safe-area-inset-bottom)); outline: 1px solid #875e39; outline-offset: -6px;
+  }
+  .entry h1 { font-size: min(15vw,10dvh); }
+  .entry em { display: inline; }
+  .entry-lead { margin: 2.3dvh auto; max-width: 32ch; font-size: .94rem; }
+  .entry .action-primary { gap: 28px; min-height: 46px; }
+  .intro-inputs { margin-top: 1.5dvh; }
+}
+@media (aspect-ratio > 1/1) and (max-height: 490px) {
+  body:not(.inside-house) .hud-top { display: none; }
+  .entry-inner { width: 33vw; margin-left: 4vw; padding-block: 4vh; }
+  .entry h1 { font-size: 13vh; }
+  .entry-lead { margin: 3vh 0; font-size: .84rem; }
+  .entry .action-primary { padding: 8px 10px; font-size: .85rem; min-height: 44px; }
+  .intro-inputs { margin-top: 7px; }
 }
 
 @media (max-width: 660px) {
